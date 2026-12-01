@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 
 from app.alert import AnalyzeRequest, trim
-from app.explain import ANSWER_SCHEMA, LlmConfig, build_messages, explain
+from app.explain import ANSWER_SCHEMA, REMINDER, LlmConfig, build_messages, explain
 from app.scoring import LlmLabel
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -123,6 +123,12 @@ def test_attacker_cannot_close_the_untrusted_block():
     _, user = build_messages(alert)
     assert user["content"].count("<untrusted_data>") == 1
     assert user["content"].count("</untrusted_data>") == 1
+
+
+def test_reminder_follows_the_untrusted_block():
+    _, user = build_messages(ssh_alert())
+    content = user["content"]
+    assert content.index(REMINDER) > content.index("</untrusted_data>")
 
 
 def test_score_is_never_sent_to_the_model():
