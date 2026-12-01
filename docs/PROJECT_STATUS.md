@@ -46,7 +46,7 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 | 0 | VMs, zones, firewall, cable link | **done** except step 0.7 (cable) | **done** except step 0.7 (cable) | |
 | 1 | Detection base | **done** on its side: Wazuh 4.14.9 running; enrolment and use cases need the joint session | **done** on its side; enrolment and use cases wait for the manager | Séance 4 |
 | 2 | MISP, Shuffle, DFIR-IRIS, first playbook | **done** on its side: Shuffle 2.3.0, DFIR-IRIS 2.4.29 and MISP 2.5.52 running; Wazuh alerts of the use cases are looked up in MISP and become IRIS alerts automatically; playbook in `shuffle/`. Tests with real attacks need the joint session | nothing to do yet | |
-| 3 | AI engine | n/a | **in progress**: models compared, API skeleton with the score formula, input format from Shuffle defined | |
+| 3 | AI engine | n/a | **in progress**: models compared, API skeleton with the score formula, input format from Shuffle defined, explanation by Gemma 3 4B with a fixed JSON answer | |
 | 4 | Response, cancel link, unblock, dashboards | not started | not started | |
 | 5 | Six scenarios, measurements, report | not started | not started | Report 3 days before séance 7 |
 
@@ -54,7 +54,7 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 
 - **Phase 0** (`docs/phases/phase-0-laptop2.md`): three VMware networks, OPNsense 26.7.7 with four interfaces and the rules above, Linux target (Ubuntu 26.04.1, SSH), Windows target (Windows 10 Pro 1903), Kali (text mode). Every allowed and blocked path tested, blocks visible in the firewall log, snapshots taken, scrubbed firewall configuration in the repository.
 - **Phase 1** (`docs/phases/phase-1-laptop2.md`): Suricata in detection mode on the TARGETS and ATTACK interfaces with selected Emerging Threats Open rules (alerts confirmed); Sysmon on the Windows target (encoded PowerShell recorded); DVWA on the Linux target (requests visible in Apache's log); Wazuh agents 4.14.9 installed on both targets, reading Sysmon and Apache logs, waiting for the manager; Wazuh agent plugin on OPNsense (agent 4.14.8), installed and disabled.
-- **Phase 3, early** (`docs/phases/phase-3-laptop2.md`): Ollama on the host; first comparison of Llama 3.2 3B, Qwen2.5 3B and Gemma 3 4B (Gemma provisional favourite for French quality); analysis API skeleton (`ai-engine/`) with the score formula; input format from Shuffle (full Wazuh alert plus MISP attributes) and alert trimming with attacker-written text kept apart; 24 passing tests.
+- **Phase 3, early** (`docs/phases/phase-3-laptop2.md`): Ollama on the host; first comparison of Llama 3.2 3B, Qwen2.5 3B and Gemma 3 4B (Gemma provisional favourite for French quality); analysis API skeleton (`ai-engine/`) with the score formula; input format from Shuffle (full Wazuh alert plus MISP attributes) and alert trimming with attacker-written text kept apart; explanation by the language model (fixed JSON answer in French, untrusted text fenced, a failure only means no label), about 12 to 14 s per explanation on Gemma 3 4B; 36 passing tests.
 
 ### Done on laptop 1
 

@@ -8,6 +8,16 @@ Current state: phase 3 skeleton. The score formula is implemented (the anomaly s
 
 Shuffle will post `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.body.response.Attribute}`: the full Wazuh alert and the MISP attributes found for its source address. The API keeps only the useful fields; text written by the attacker (log line, user names, command lines, URLs, Suricata signature) is kept apart as untrusted, cut to 1,000 characters, and never used for the score. Sample bodies: `tests/fixtures/`.
 
+## Explanation
+
+`app/explain.py` asks the local model, through Ollama's `/api/chat`, for a fixed JSON answer: `summary` and `justification` in French, `label` (`malicious`, `suspicious`, `benign`). Temperature 0, model kept loaded 30 minutes. The model never sees the score; if it fails or answers outside the schema, there is simply no label (0 points).
+
+| Variable | Default |
+|---|---|
+| `SOC_LLM_MODEL` | `gemma3:4b` |
+| `SOC_OLLAMA_URL` | `http://localhost:11434` |
+| `SOC_LLM_TIMEOUT` | `60` (seconds) |
+
 ## Score
 
 | Component | Source | Maximum |

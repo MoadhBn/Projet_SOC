@@ -121,3 +121,46 @@ Three hand-written request bodies in `ai-engine/tests/fixtures/` (SSH brute forc
 - Field paths of Suricata alerts: the Wazuh docs page on Suricata shows no sample alert. Evidence used: rule 86601 reads `alert.signature` from the decoded JSON, and the sample event in `0475-suricata_rules.xml` uses eve.json names. The OPNsense plugin could forward them differently: check on the first real alert.
 - Sysmon (`data.win.eventdata.*`) and sshd (`data.srcip`, `data.srcuser`) field names come from Wazuh's standard decoders, not yet from a lab alert.
 - If the eve.json naming is confirmed, the playbook's MISP lookup (`data.srcip`) receives `none` for Suricata alerts: to report to laptop 1.
+
+## 5. Step A.2: explanation by the language model
+
+Done on 1 December 2026, laptop 2 alone. Ollama 0.40.15 on the host (0.40.19 available, not installed: the model comparison must run on one version).
+
+### Design (`ai-engine/app/explain.py`)
+
+Source: official Ollama API documentation (`https://docs.ollama.com/api/chat`, `https://docs.ollama.com/capabilities/structured-outputs`).
+
+| Item | Setting | Reason |
+|---|---|---|
+| Call | `POST http://localhost:11434/api/chat`, `stream` false, with `httpx` (already pinned) | No new library |
+| Answer | `format` set to a JSON schema: `summary`, `label` (`malicious`, `suspicious`, `benign`), `justification`; the schema is repeated in the prompt and the answer validated with Pydantic | Structured outputs: Ollama constrains the model to the schema (fixed JSON of the brief); repeating it in the prompt is the documentation's advice |
+| Options | `temperature` 0, `seed` 42, `num_predict` 400, `num_ctx` default (4096) | Reproducible answers for the model comparison; bounded length |
+| `keep_alive` | `30m` | Avoids reloading the model (about 13 s) after an idle period |
+| Configuration | `SOC_LLM_MODEL` (default `gemma3:4b`), `SOC_OLLAMA_URL` (default `http://localhost:11434`), `SOC_LLM_TIMEOUT` (default 60 s) | The model can be changed for the comparison without touching the code |
+| Prompt | System message in English, French output required; user message with the trusted facts (rule, level, ATT&CK, machine, addresses, MISP), then the untrusted fields in an `<untrusted_data>` block, then the reference material (RAG, empty for now) | Attacker-written text fenced and declared as data; `<` and `>` escaped inside the block so a log cannot close it |
+| Not given to the model | Score, thresholds, decision | The model must not aim at a level |
+| Failure (Ollama stopped, timeout, HTTP error, answer outside the schema) | No explanation, an `error` field, no label | A missing label adds 0 points: the score and the response never depend on the model |
+| Trace | Model, total and load time, generated tokens, tokens per second | BF-14 and model comparison |
+
+### Verification
+
+Tests with Ollama replaced by `httpx.MockTransport` (`ai-engine/tests/test_explain.py`, 12 tests): valid answer, request settings, unknown label, free text, HTTP 500, timeout, Ollama not running, facts and untrusted text separated, a log trying to close the untrusted block, score never sent, RAG passages included, model from the environment.
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` | 36 passed (11 score, 13 input, 12 explanation) |
+
+Real run of the three sample alerts on Gemma 3 4B (first call loads the model):
+
+| Alert | Label | Total time | Load | Tokens | Tokens/s | Prompt |
+|---|---|---|---|---|---|---|
+| SSH brute force 5712 (MISP match) | malicious | 26.9 s | 13.6 s | 198 | 16.2 | 1,858 characters |
+| Encoded PowerShell 92057 | malicious | 14.1 s | 0.03 s | 209 | 15.9 | 1,942 characters |
+| Suricata MSSQL scan 86601 | suspicious | 11.6 s | 0.01 s | 176 | 16.2 | 1,764 characters |
+
+- Every answer was valid JSON in the schema, in French, with a plausible label; no invented address, user or technique.
+- Weak points: the SSH justification does not mention the MISP match it was given; the PowerShell justification over-interprets (the user account and the parent process called "suspicious" without a reason); the Suricata summary mistranslates "inbound" ("un scan suspect a l'intérieur", with a grammar error).
+- About 12 to 14 s per explanation once loaded (about 200 tokens at 16 tokens/s), slower than the first test (shorter answer). Acceptable: the response never waits for the model.
+- `ollama ps` after the run: `gemma3:4b`, 3.5 GB, 54 % CPU / 46 % GPU, context 4096, unloaded "29 minutes from now" (`keep_alive` applied). Video memory 2,467 of 4,096 MiB.
+
+These are hand-written alerts: the prompt is tuned during the comparison on 20 to 30 real lab alerts, not before.
