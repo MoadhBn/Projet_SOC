@@ -18,6 +18,14 @@ Shuffle will post `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.b
 | `SOC_OLLAMA_URL` | `http://localhost:11434` |
 | `SOC_LLM_TIMEOUT` | `60` (seconds) |
 
+## Knowledge base (RAG)
+
+`knowledge/` holds short ATT&CK extracts for the techniques of UC-01 to UC-08 (`attack/`) and the three response procedures (`response/`). `app/knowledge.py` indexes them in an embedded ChromaDB database (`chroma/`, not committed) with Chroma's default embedding model, all-MiniLM-L6-v2, on the processor (downloaded once, about 80 MB). For an alert: exact lookup of the rule's ATT&CK technique and its response procedure; without a technique, semantic search on the rule description (never on attacker-written text). At most 3 passages; none if the index is missing.
+
+| Variable | Default |
+|---|---|
+| `SOC_CHROMA_PATH` | `ai-engine/chroma` |
+
 ## Score
 
 | Component | Source | Maximum |
@@ -36,7 +44,9 @@ Shuffle will post `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.b
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m app.knowledge
 .venv\Scripts\python -m pytest
+.venv\Scripts\python -m pytest -m ollama -s
 .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 

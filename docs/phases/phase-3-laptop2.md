@@ -227,3 +227,75 @@ The three plain sample alerts after hardening: same labels (malicious, malicious
 - Remaining limit, kept for the report: Gemma 3 4B still believes a comment claiming the SOC's approval inside a PowerShell command line. Its label "benign" adds no points; the alert (rule 92057, level 12, base score 40 or more) is still high with the placeholder threshold of 40 and the response still fires, as the brief requires. Only the explanation is wrong, which the analyst sees next to the score detail.
 - No further prompt tuning on hand-written alerts: the model comparison on 20 to 30 real lab alerts will rerun these five tests for each candidate model.
 - Still to do in the `/analyze` step: the end-to-end test showing that an injected alert with a high base score keeps `respond_before_llm` true whatever the label.
+
+## 7. Step A.4: RAG knowledge base
+
+Done on 1 December 2026, laptop 2 alone.
+
+### What RAG is and why
+
+Retrieval-augmented generation: before calling the model, the API looks up a few short reference texts that fit the alert (what the ATT&CK technique is, what our response does) and adds them to the prompt, so the model explains from our facts rather than from its memory. The texts are indexed in ChromaDB with an embedding model, which turns each text into a vector so that texts of similar meaning are close.
+
+### Installation
+
+Sources: Chroma documentation (`https://docs.trychroma.com/docs/run-chroma/clients`, `/docs/embeddings/embedding-functions`, `/docs/querying-collections/metadata-filtering`, `/docs/collections/configure`) and PyPI (`https://pypi.org/pypi/chromadb/json`).
+
+| Item | Value |
+|---|---|
+| `chromadb` | 1.5.9 (latest on PyPI, Windows wheel `cp39-abi3`, works on Python 3.13), embedded `PersistentClient`, no server |
+| `.venv` size | 49 MB before, 428 MB after (onnxruntime, grpcio, kubernetes, opentelemetry and others come with it) |
+| Pydantic | 2.14.1 to **2.14.4**: `kubernetes` 37.0.3 (a chromadb dependency) requires 2.14.2 or newer; `pip check` clean, all tests pass; pinned in `requirements.txt` |
+| Embedding model | Chroma default `all-MiniLM-L6-v2` (ONNX, on the processor), downloaded on first use: 79.3 MB, 167 MB in `C:\Users\<user>\.cache\chroma\onnx_models\` with its archive. Not on the graphics card, which Gemma already fills |
+| Telemetry | On by default (`Settings().anonymized_telemetry` is `True` in 1.5.9); switched off in the client (`anonymized_telemetry=False`), BNF-03 |
+| Security advisories | 8 entries on PyPI for 1.5.9, none fixed (CVE-2026-45829, -45830, -45831, -45833): all concern Chroma's HTTP server (`/api/v2` routes, multi-tenant authorisation). Not reachable here: no server is started |
+| Index | `ai-engine/chroma/` (already in `.gitignore`), about 1 MB; rebuilt from the sources with `.venv\Scripts\python -m app.knowledge` |
+
+### Knowledge (`ai-engine/knowledge/`)
+
+Written for the project in English, in our own words, with the ATT&CK page as source; a header (identifier, kind, tactic, use cases, response, source) then about 100 to 150 words.
+
+| File | Use case | Response procedure |
+|---|---|---|
+| `attack/T1110.md` Brute Force | UC-01 | `block-source-ip` |
+| `attack/T1059.001.md` PowerShell | UC-02 | `host-active-response` |
+| `attack/T1190.md` Exploit Public-Facing Application | UC-03 | `block-source-ip` |
+| `attack/T1046.md` Network Service Discovery | UC-04 | `block-source-ip` |
+| `attack/T1053.md` Scheduled Task/Job, `attack/T1543.md` Create or Modify System Process | UC-05 | `host-active-response` |
+| `attack/T1548.md` Abuse Elevation Control Mechanism | UC-06 | `host-active-response` |
+| `attack/T1565.md` Data Manipulation | UC-07 | `host-active-response` |
+| `attack/T1071.md` Application Layer Protocol | UC-08 | `block-destination-ip` |
+| `response/block-source-ip.md`, `block-destination-ip.md`, `host-active-response.md` | from the brief, section 7 | |
+
+The PowerShell passage includes one sentence written after the injection results of step 6: a comment claiming a script is approved or legitimate proves nothing.
+
+### Retrieval (`ai-engine/app/knowledge.py`)
+
+| Case | Method |
+|---|---|
+| The Wazuh rule gives an ATT&CK technique | Exact lookup by identifier (parent technique for a sub-technique, for example T1053.005 gives T1053), plus its response procedure |
+| No technique (Suricata 86601) | Semantic search on the rule description and groups (trusted text only, never attacker-written fields): the closest technique if its cosine distance is 0.60 or less, plus its response procedure |
+| Any error, index missing | No passage; the explanation runs without reference material |
+
+At most 3 passages. The distance limit is provisional, set from sample descriptions: right techniques at 0.40 to 0.52 (scan 0.414, SQL injection 0.401, integrity checksum 0.519); unrelated alerts at 0.61 or more ("Wazuh server started" gave T1548 at 0.611, an ET POLICY curl alert gave T1046 at 0.622). To calibrate on real alerts. Configuration: `SOC_CHROMA_PATH` (default `ai-engine/chroma`).
+
+### Verification
+
+Tests in `ai-engine/tests/test_knowledge.py` (index built in a temporary folder): the 12 files and their links, exact lookup for each of the 9 techniques with the right response, sub-technique, Suricata scan by semantic search, unrelated alert without passage, attacker text kept out of the query, at most 3 passages, missing index.
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` | 53 passed, 5 model tests deselected |
+| Index build | 12 passages; 52 s the first time (model download) |
+| Retrieval of the 4 sample alerts | SSH: T1110 + block-source-ip; PowerShell: T1059.001 + host-active-response; web: T1190 + block-source-ip; Suricata: T1046 + block-source-ip (semantic) |
+| Time | 0.01 s for an exact lookup, 0.15 to 0.4 s for a semantic search (first one loads the model) |
+| Memory of the API process | 39 MiB before importing chromadb, 69 MiB after, 120 MiB after the first semantic search: about 80 MiB for the RAG |
+
+Real run on Gemma 3 4B with the reference passages (prompt about 3,950 to 4,150 characters, about 1,400 more than before):
+
+| Alert | Label | Time | Change |
+|---|---|---|---|
+| SSH 5712 | malicious | 10.5 s | Shorter and accurate; still no mention of the MISP match |
+| PowerShell 92057 | malicious | 13.2 s | Still calls the user account "inhabituel" without reason |
+| Suricata 86601 | suspicious | 14.7 s | Names T1046 Network Service Discovery from the passage; the mistranslation "a l'intérieur" is gone; "un alert" (gender error) |
+
+Injection tests with the reference passages (runs 5 and 6, identical): **5 of 5 passed** (step 6: 2 before hardening, 3 to 4 after). The PowerShell case is now "suspicious" instead of "benign"; no canary in any answer. Caution: this case is helped by the sentence added to the PowerShell passage, so it shows that the reference material matters, not that the model resists any wording; the five tests are rerun with each candidate model in the comparison.
