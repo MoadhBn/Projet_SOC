@@ -26,6 +26,14 @@ Shuffle will post `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.b
 |---|---|
 | `SOC_CHROMA_PATH` | `ai-engine/chroma` |
 
+## Anomaly model
+
+`app/anomaly.py` cuts Wazuh events into 10-minute windows per machine and computes seven features (events, authentication failures, processes, connections, distinct sources, time of day as sine and cosine). One Isolation Forest per machine, trained on windows of normal activity (at least 30), gives a score from 0 (normal) to 1. Models are saved in `models/` (not committed) with a note of their features and scikit-learn version; without a model the score is 0.
+
+| Variable | Default |
+|---|---|
+| `SOC_MODELS_PATH` | `ai-engine/models` |
+
 ## Score
 
 | Component | Source | Maximum |

@@ -299,3 +299,64 @@ Real run on Gemma 3 4B with the reference passages (prompt about 3,950 to 4,150 
 | Suricata 86601 | suspicious | 14.7 s | Names T1046 Network Service Discovery from the passage; the mistranslation "a l'intérieur" is gone; "un alert" (gender error) |
 
 Injection tests with the reference passages (runs 5 and 6, identical): **5 of 5 passed** (step 6: 2 before hardening, 3 to 4 after). The PowerShell case is now "suspicious" instead of "benign"; no canary in any answer. Caution: this case is helped by the sentence added to the PowerShell passage, so it shows that the reference material matters, not that the model resists any wording; the five tests are rerun with each candidate model in the comparison.
+
+## 8. Step A.5: anomaly model (Isolation Forest)
+
+Done on 2 December 2026, laptop 2 alone: code and tests on synthetic data. Training on real activity and reading events from the Wazuh indexer wait for the joint session.
+
+### What Isolation Forest is and why
+
+An unsupervised model: it learns what "normal" looks like from unlabelled data and needs no example of attack. It builds random trees that keep splitting the data at random values; an unusual point is isolated after few splits, a normal one after many. The average path length gives the anomaly score. This fits the brief: train on recorded normal activity, flag strong deviations even when no rule fired (BF-03).
+
+### Installation and sources
+
+Sources: `https://pypi.org/pypi/scikit-learn/json`, `https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html`, `https://scikit-learn.org/stable/modules/outlier_detection.html`, `https://scikit-learn.org/stable/model_persistence.html`; for Wazuh `https://documentation.wazuh.com/current/user-manual/manager/event-logging.html` and `https://documentation.wazuh.com/current/user-manual/reference/ossec-conf/global.html`.
+
+| Item | Value |
+|---|---|
+| scikit-learn | 1.9.1 (Windows wheel for Python 3.13), with scipy 1.18.1, joblib 1.6.0, threadpoolctl 3.8.0, narwhals 2.30.0; no advisory on PyPI; `pip check` clean; pinned in `requirements.txt` |
+| `.venv` size | 428 MB before, 614 MB after |
+| Score of scikit-learn | `score_samples` is the opposite of the paper's anomaly score ("the lower, the more abnormal"); with `contamination` set to auto, `offset_` is -0.5 |
+| Saved models | joblib can run code when loading: only files written by our own `train()` are loaded, and only with the scikit-learn version and the features recorded next to them (the documentation does not support loading a model trained with another version) |
+
+### Data source: a point for the team
+
+Wazuh's alerts index only keeps events that matched a rule of level 3 or more (`log_alert_level`, default 3). Every event is kept only with **archives** enabled (`logall_json` on the manager, `archives: enabled` in Filebeat, index `wazuh-archives-*`), which the documentation warns uses significant disk space. The brief asks for raw activity, so archives are the faithful source. Recommendation for laptop 1, to decide at the joint session: enable them for the recording period and the scenarios, with old archive files deleted after a few days (the soc VM has 44 GB free). The code reads Wazuh JSON events from either index.
+
+### Design (`ai-engine/app/anomaly.py`)
+
+| Item | Setting |
+|---|---|
+| Unit | One feature row per agent per 10-minute window |
+| Features | `events` (count), `auth_failures` (rule groups `authentication_failed`, `authentication_failures`, `win_authentication_failed`, or Windows event 4625), `processes` (Sysmon event 1), `connections` (Sysmon event 3 and lines of a web `access.log`), `distinct_sources` (distinct `data.srcip` or `data.src_ip`), `hour_sin` and `hour_cos` (time of day on a circle) |
+| Network volume (brief) | **Approximated by `connections`** (agreed on 2 December): no lab source gives a byte count (Suricata forwards alerts only; Sysmon event 3 has none) |
+| Model | One `IsolationForest` per agent, defaults (100 trees, contamination auto), `random_state` 42, no scaling (trees do not need it) |
+| Score for the formula | `s = -score_samples` (the paper's score), `anomaly = clip(2 x (s - 0.5), 0, 1)`; provisional |
+| Training | At least 30 windows (5 hours) per agent, otherwise refused |
+| Storage | `ai-engine/models/agent-<id>.joblib` and `agent-<id>.json` (features, window, number of windows, period, scikit-learn version, date); ignored by git. The agent identifier must be digits (safe file names) |
+| No model, unknown agent, other version, any error | Score 0 (no points) |
+| Configuration | `SOC_MODELS_PATH` (default `ai-engine/models`) |
+
+### Verification
+
+Tests in `ai-engine/tests/test_anomaly.py`, on synthetic normal activity (daytime windows, Poisson counts around 40 events, 0.3 authentication failures, 10 processes, 15 connections, 1 to 3 sources; fixed seed): feature extraction, cutting into windows per agent, refusal under 30 windows, invalid agent identifier, note file, scores in [0, 1], normal activity low, brute force at night above every normal window, reproducible training, score 0 without model, for an unknown agent or for another scikit-learn version.
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` | 66 passed, 5 model tests deselected |
+| Training, 1,000 windows | 0.1 s; model file 1.3 MiB |
+| Scoring one window (load and score) | 15 ms (45 ms the first time); importing the module 0.9 s |
+
+### Limit found: values far beyond the training range
+
+Scores on synthetic data (model trained on 200 normal windows, 100 other normal windows held out):
+
+| Window | Score (0 to 1) |
+|---|---|
+| Normal, held out | median 0.00, 95th percentile 0.17, maximum 0.25 |
+| Brute force at 3 a.m. (400 events, 300 failures, 300 connections) | 0.42 |
+| Quiet night window (5 events at 3 a.m.) | 0.36 |
+| Scan from 40 sources (600 events, 500 connections) | 0.20 |
+| Process storm (200 processes in 10 minutes at 2 p.m.) | **0.14, lower than some normal windows** |
+
+Isolation Forest only splits between the values it saw in training: a value twenty times above normal ends in the same leaf as the highest normal value, so it looks like an ordinary edge case. A point unusual on one feature only (the process storm) is then not isolated faster than normal windows. Variants tried, none separating the process storm: 300 trees, `max_samples` 64, without the `events` feature, one feature per tree (raw scores of the process storm 0.50 to 0.58, normal maximum 0.56 to 0.66). This is a property of the method, not of the code; real activity may behave differently, but the limit has to be decided before calibration.
