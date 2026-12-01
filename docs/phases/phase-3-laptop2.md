@@ -71,3 +71,53 @@ First reading of the three models:
 - **Gemma 3 4B** (the brief's 4B fallback) gives the best answer by far: correct French, accurate facts, no invention. Its cost is speed: more than half of the model runs on the processor because it does not fit in 4 GB of video memory, so it generates at 18 tokens/s, about 7 s for a short explanation once loaded.
 
 Provisional conclusion: quality ranks Gemma 3 4B, then Llama 3.2 3B, then Qwen2.5 3B; speed ranks them in the opposite order. Since the response never waits for the language model (BNF-01 applies to the response, not to the explanation), a few seconds more for a reliable explanation is acceptable. Gemma 3 4B is the provisional favourite, to be confirmed by the planned comparison on 20 to 30 lab alerts with the real prompt, and by measuring host memory with the lab VMs running, since 3.5 GB partly sits in system memory.
+
+## 4. Step A.1: input format of the analysis API
+
+Done on 1 December 2026, laptop 2 alone (no real alert available before the joint session).
+
+### What Shuffle sends
+
+Sources read: the exported playbook (`shuffle/wazuh-alerts-workflow.json`) and Wazuh's integration script at the pinned version (`https://raw.githubusercontent.com/wazuh/wazuh/v4.14.9/integrations/shuffle.py`, function `generate_msg`). Each Shuffle execution receives `$exec` with `severity` (1 for level 4 or less, 2 for 5 to 7, 3 for 8 or more), `pretext` ("WAZUH Alert"), `title` (`rule.description`), `text` (`full_log`), `rule_id`, `timestamp`, `id` and the whole alert under `all_fields`. The script sends no alert of 14 rule identifiers used by Shuffle's own containers (among them 5710, sshd non-existent user; 5712, the brute force rule of UC-01, is sent). After the MISP node, `$misp_lookup.body.response.Attribute` holds the attributes found (empty list when none).
+
+### Format chosen
+
+Shuffle will post to `http://10.10.10.20:8000/analyze`:
+
+```
+{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.body.response.Attribute}
+```
+
+| Choice | Reason |
+|---|---|
+| Full Wazuh alert, not fields picked in Shuffle | Same two variables, inserted as JSON objects, as the working IRIS node: a double quote in a log cannot break the request. Field logic stays in tested Python code |
+| `misp_match` computed by the API (at least one attribute) | Nothing to compute in Shuffle |
+| Anomaly score not sent | Computed by the API from the agent concerned (Isolation Forest is part of the engine) |
+| Only `id`, `rule.id` and `rule.level` (0 to 15) required | Every other field may be missing without error; unknown fields ignored |
+
+### Trimming (`ai-engine/app/alert.py`)
+
+| Kept | From | Trusted |
+|---|---|---|
+| Alert id, timestamp, rule id, level, description, groups, ATT&CK id/technique/tactic | `id`, `timestamp`, `rule.*` | yes |
+| Agent id, name, address | `agent.*` | yes |
+| Source and destination address | `data.srcip` / `data.dstip` (sshd, web), else `data.src_ip` / `data.dest_ip` (Suricata, eve.json names); kept only if a valid IP address | yes, once validated |
+| Destination port, protocol | `data.dstport` / `data.dest_port`, `data.protocol` / `data.proto` | yes |
+| MISP type and value (at most 10) | `misp_attributes` | yes (our MISP) |
+| User names, URL, Suricata signature and category, Sysmon command line, image, parent image, user, `full_log` | `data.*`, `full_log` | **no**: kept apart under `untrusted`, each cut to 1,000 characters |
+
+Untrusted text is attacker-written: it may only be shown to the language model as data, never used for the score or the decision.
+
+### Verification
+
+Three hand-written request bodies in `ai-engine/tests/fixtures/` (SSH brute force 5712, encoded PowerShell 92057, Suricata 86601), following the Wazuh 4.14.9 format; to be replaced by real lab alerts. Tests in `ai-engine/tests/test_alert.py`: the three fixtures, a minimal alert, level out of range, missing required fields, numeric identifiers, an invalid address, truncation, attacker text kept out of the trusted fields, unknown fields ignored.
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` in `ai-engine/` | 24 passed (11 score, 13 input) |
+
+### Not verified yet
+
+- Field paths of Suricata alerts: the Wazuh docs page on Suricata shows no sample alert. Evidence used: rule 86601 reads `alert.signature` from the decoded JSON, and the sample event in `0475-suricata_rules.xml` uses eve.json names. The OPNsense plugin could forward them differently: check on the first real alert.
+- Sysmon (`data.win.eventdata.*`) and sshd (`data.srcip`, `data.srcuser`) field names come from Wazuh's standard decoders, not yet from a lab alert.
+- If the eve.json naming is confirmed, the playbook's MISP lookup (`data.srcip`) receives `none` for Suricata alerts: to report to laptop 1.

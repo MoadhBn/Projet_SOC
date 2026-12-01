@@ -1,0 +1,31 @@
+{
+  "alert": {
+    "timestamp": "2026-12-01T10:15:42.123+0000",
+    "id": "1764584142.1001",
+    "rule": {
+      "level": 10,
+      "description": "sshd: brute force trying to get access to the system. Non existent user.",
+      "id": "5712",
+      "frequency": 8,
+      "firedtimes": 1,
+      "mail": false,
+      "groups": ["syslog", "sshd", "authentication_failures"],
+      "mitre": {
+        "id": ["T1110"],
+        "tactic": ["Credential Access"],
+        "technique": ["Brute Force"]
+      }
+    },
+    "agent": {"id": "001", "name": "linux-target", "ip": "10.10.20.20"},
+    "manager": {"name": "wazuh.manager"},
+    "full_log": "Dec  1 10:15:42 linux-target sshd[2481]: Invalid user admin from 10.10.30.10 port 50122",
+    "predecoder": {"program_name": "sshd", "timestamp": "Dec  1 10:15:42", "hostname": "linux-target"},
+    "decoder": {"parent": "sshd", "name": "sshd"},
+    "data": {"srcip": "10.10.30.10", "srcport": "50122", "srcuser": "admin"},
+    "location": "/var/log/auth.log"
+  },
+  "misp_attributes": [
+    {"id": "1", "event_id": "1", "type": "ip-src", "category": "Network activity", "value": "10.10.30.10", "to_ids": true},
+    {"id": "2", "event_id": "1", "type": "ip-dst", "category": "Network activity", "value": "10.10.30.10", "to_ids": true}
+  ]
+}

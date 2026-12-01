@@ -2,7 +2,11 @@
 
 FastAPI service running on the laptop 2 host: the single entry point of the AI engine (score, anomaly detection, explanation by the local language model).
 
-Current state: phase 3 skeleton. Only the score formula is implemented; the anomaly score and the language model label are given by the caller.
+Current state: phase 3 skeleton. The score formula is implemented (the anomaly score and the language model label are given by the caller), and so is the input format (`app/alert.py`).
+
+## Input format
+
+Shuffle will post `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.body.response.Attribute}`: the full Wazuh alert and the MISP attributes found for its source address. The API keeps only the useful fields; text written by the attacker (log line, user names, command lines, URLs, Suricata signature) is kept apart as untrusted, cut to 1,000 characters, and never used for the score. Sample bodies: `tests/fixtures/`.
 
 ## Score
 

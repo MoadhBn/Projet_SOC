@@ -1,0 +1,39 @@
+{
+  "alert": {
+    "timestamp": "2026-12-01T10:25:31.789+0000",
+    "id": "1764584731.3003",
+    "rule": {
+      "level": 3,
+      "description": "Suricata: Alert - ET SCAN Suspicious inbound to MSSQL port 1433",
+      "id": "86601",
+      "firedtimes": 4,
+      "mail": false,
+      "groups": ["ids", "suricata"]
+    },
+    "agent": {"id": "003", "name": "opnsense", "ip": "10.10.10.254"},
+    "manager": {"name": "wazuh.manager"},
+    "decoder": {"name": "json"},
+    "data": {
+      "timestamp": "2026-12-01T10:25:31.512345+0000",
+      "flow_id": "1186429537215522",
+      "in_iface": "vmx3",
+      "event_type": "alert",
+      "src_ip": "10.10.30.10",
+      "src_port": "41822",
+      "dest_ip": "10.10.20.20",
+      "dest_port": "1433",
+      "proto": "TCP",
+      "alert": {
+        "action": "allowed",
+        "gid": "1",
+        "signature_id": "2010935",
+        "rev": "3",
+        "signature": "ET SCAN Suspicious inbound to MSSQL port 1433",
+        "category": "Potentially Bad Traffic",
+        "severity": "2"
+      }
+    },
+    "location": "/var/log/suricata/eve.json"
+  },
+  "misp_attributes": null
+}

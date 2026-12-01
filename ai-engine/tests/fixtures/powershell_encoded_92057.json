@@ -1,0 +1,41 @@
+{
+  "alert": {
+    "timestamp": "2026-12-01T10:20:05.456+0000",
+    "id": "1764584405.2002",
+    "rule": {
+      "level": 12,
+      "description": "Powershell.exe spawned a powershell process which executed a base64 encoded command",
+      "id": "92057",
+      "firedtimes": 1,
+      "mail": true,
+      "groups": ["sysmon", "sysmon_eid1_detections", "windows"],
+      "mitre": {
+        "id": ["T1059.001"],
+        "tactic": ["Execution"],
+        "technique": ["PowerShell"]
+      }
+    },
+    "agent": {"id": "002", "name": "windows-target", "ip": "10.10.20.10"},
+    "manager": {"name": "wazuh.manager"},
+    "decoder": {"name": "windows_eventchannel"},
+    "data": {
+      "win": {
+        "system": {
+          "providerName": "Microsoft-Windows-Sysmon",
+          "eventID": "1",
+          "computer": "windows-target",
+          "channel": "Microsoft-Windows-Sysmon/Operational"
+        },
+        "eventdata": {
+          "image": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "commandLine": "powershell.exe -NoProfile -EncodedCommand VwByAGkAdABlAC0ASABvAHMAdAAgAHQAZQBzAHQA",
+          "parentImage": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+          "user": "WINDOWS-TARGET\\labuser",
+          "integrityLevel": "Medium"
+        }
+      }
+    },
+    "location": "EventChannel"
+  },
+  "misp_attributes": []
+}
