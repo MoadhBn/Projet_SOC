@@ -87,6 +87,15 @@ Every laptop 2 detail above is confirmed by laptop 1. Four amendments were agree
 | Shuffle calls `/analyze` for every alert, also inside an existing group, and starts the response whenever `respond_before_llm` is `"true"` (blocking is idempotent); only `/explain` is limited to new groups | Implicit: nothing done for alerts of an existing group | A group opened at medium level must still get a response if a later alert of it is high |
 | T-05 and UC-08 detection: custom Wazuh rule with a CDB list (C2 address and `malicious.test.lab`) on Sysmon network connections (event 3) and DNS queries (event 22), done by laptop 1 | Nothing: no default rule alerts on these events | Without a Wazuh alert nothing reaches Shuffle, whatever MISP holds |
 
+Laptop 2, 2 December 2026: the first three amendments are **agreed and in the code** (`ai-engine/app/main.py`, `phase-3-laptop2.md` section 11). `/analyze` answers every alert in full, including `respond_before_llm`, also inside an existing group. The API runs on `0.0.0.0:8000`, the Windows firewall allows only 10.10.10.10, and the soc VM reached `GET /health` (200). For Shuffle:
+
+| Call | Body | Header | Branch on |
+|---|---|---|---|
+| `POST http://10.10.10.20:8000/analyze` | `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.body.response.Attribute}` | `X-API-Key` | `respond_before_llm` equals `true`; `new_group` equals `true` (then `/explain`) |
+| `POST http://10.10.10.20:8000/explain` | `{"analysis_id": "<analysis_id from /analyze>"}` | `X-API-Key` | `respond` equals `true` (response if not already started) |
+
+Both answers carry `score` (severity, misp, anomaly, llm, base, final) and `level`; `/explain` adds `label`, `summary`, `justification` and `error`. A restart of the API forgets the stored analyses (`/explain` then answers 404) and the open groups. The anomaly component is 0 until the API reads the indexer.
+
 Laptop 1 notes on its own tasks:
 
 - Port 9200 limited to 10.10.10.20: Docker's published ports bypass `ufw`; the filter goes in iptables' `DOCKER-USER` chain on the soc VM, made persistent.

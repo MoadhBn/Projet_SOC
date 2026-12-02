@@ -94,6 +94,8 @@ Verification (14 October 2026, from Windows):
 | VMnet10, VMnet11 | Subnets 10.10.20.0/24 and 10.10.30.0/24 configured; no host adapter exists, so the host is not part of these zones |
 | VMnet12 | Subnet 10.10.10.0/24; host adapter present and up, address 10.10.10.1 given by VMware (changed in step 0.3) |
 | VMware DHCP | No DHCP scope declared for any 10.10.x.0 network |
+
+Correction of 2 December 2026: a host adapter "VMware Network Adapter VMnet11" was found up on the host with the manual address 10.10.30.2/24, which let Kali reach the host directly (found while opening the analysis API, `phase-3-laptop2.md`, section 11). When it was added is not known. It was disabled (`Disable-NetAdapter`); Kali still reaches the targets through OPNsense (ping 10.10.20.20, TTL 63). Check after any change in the Virtual Network Editor, which can recreate host adapters.
 | Existing networks | VMnet1, VMnet2, VMnet3 and VMnet8 unchanged |
 
 ### Step 0.3: host address on the SOC link (done)

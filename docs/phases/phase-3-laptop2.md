@@ -465,4 +465,36 @@ Other host applications closed, four VMs still running. Commands run on the host
 - Explanation quality on these real alerts, same weak points as before: the PowerShell justification calls the parent process and the user name "suspect" without a reason and quotes the encoded string (rule 8 asks not to copy untrusted text); the Suricata summary keeps "Un alert" (gender error) but now names T1046 from the reference passage and the right addresses and port.
 - Display only: Windows PowerShell 5.1 decoded the answers as Latin-1 (accents shown as "Ã©"). The JSON sent by the API is UTF-8, as JSON requires; the script now decodes the bytes as UTF-8. Shuffle reads JSON as UTF-8.
 
-Still to do in this step: the Windows firewall rule (port 8000 from 10.10.10.10 only), the API on `0.0.0.0` with the real key in `ai-engine/.env`, the call from the soc VM.
+### Opening the API to the soc VM
+
+Done on 2 December 2026, commands run by Moadh on the laptop 2 host, the soc VM, the laptop 1 host and Kali.
+
+| Item | Setting | Reason |
+|---|---|---|
+| Key | Random, 32 bytes (`secrets.token_urlsafe(32)`), written straight into `ai-engine/.env` without being displayed; given to laptop 1 in person | Section 1 of the interface file; never in the repository |
+| Firewall rule | "SOC lab - analysis API from soc VM": inbound, TCP 8000, remote address 10.10.10.10 only, all profiles, **any interface** | Only Shuffle's machine may call the API |
+| API | `uvicorn app.main:app --host 0.0.0.0 --port 8000 --env-file .env` | Amendment of section 6: does not depend on the Ethernet card being up |
+
+Checks:
+
+| Check | Result |
+|---|---|
+| Uvicorn start | `Loading environment from '.env'`, `Uvicorn running on http://0.0.0.0:8000`; `Get-NetTCPConnection`: listening on 0.0.0.0:8000 |
+| `/explain` without key (host) | 401 "Invalid or missing API key" |
+| `/explain` with the key, unknown id (host) | 404 "Unknown analysis_id": key accepted |
+| soc VM: `curl -v http://10.10.10.20:8000/health` | `HTTP/1.1 200 OK`, `server: uvicorn`, `{"status":"ok"}`; API log `10.10.10.10:… "GET /health HTTP/1.1" 200 OK` |
+| Laptop 1 host (10.10.10.1) | no answer within 5 s |
+| Kali, to the host's former attack-zone address 10.10.30.2 | no answer within 5 s |
+| Kali, ping 10.10.20.20 | replies, TTL 63: the attack path through OPNsense still works |
+
+Problems met:
+
+| Problem | Cause found | Handling |
+|---|---|---|
+| A first rule was created with remote address 10.10.10.20 | Typo in the command given by the assistant | Rule deleted by its identifier |
+| **Kali reached the API** (`curl http://10.10.30.2:8000/health` answered) | (1) The laptop 2 host had an adapter on VMnet11, the attack zone, with the manual address 10.10.30.2, although phase 0 records none (`phase-0-laptop2.md`, step 0.2); (2) two inbound **allow** rules "Python" (TCP and UDP, any port, any remote address, Public profile) for `C:\laragon\bin\python\python-3.13\python.exe`, the interpreter the `.venv` is built on (`pyvenv.cfg`), left by an earlier "allow access" answer | Both Python rules **disabled** (kept, can be re-enabled for other work); VMnet11 host adapter **disabled** (`Disable-NetAdapter`). The API key still refused `/analyze` and `/explain` meanwhile; only `/health` answers without a key |
+| With the Python rules disabled, the soc VM was refused too | Our rule, then limited to the interface alias `Ethernet`, did not match the soc VM's traffic; the soc VM had only been let in by the Python rules (which also explains a first time-out before they existed). The ping rule of step 0.7 uses the same interface condition; why it matches ICMP and not this traffic was not established | Interface condition removed (`Set-NetFirewallRule -InterfaceAlias Any`); the remote address 10.10.10.10 still limits the rule, and 10.10.10.10 can only arrive over the cable now that the host has no adapter in the attack zone |
+
+Lesson: on a Windows host, check for program rules ("allow access" answers) before relying on a port rule; they can open more than the port rule and hide that it does not match.
+
+Step A.6 is done on laptop 2. Next, on laptop 1: the key stored in Shuffle and the `/analyze` and `/explain` calls added to the playbook. Not yet done on laptop 2: the anomaly component (reading the indexer), the explanation quality points of this section (model comparison).
