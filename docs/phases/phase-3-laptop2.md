@@ -362,3 +362,21 @@ Scores on synthetic data (model trained on 200 normal windows, 100 other normal 
 Isolation Forest only splits between the values it saw in training: a value twenty times above normal ends in the same leaf as the highest normal value, so it looks like an ordinary edge case. A point unusual on one feature only (the process storm) is then not isolated faster than normal windows. Variants tried, none separating the process storm: 300 trees, `max_samples` 64, without the `events` feature, one feature per tree (raw scores of the process storm 0.50 to 0.58, normal maximum 0.56 to 0.66). This is a property of the method, not of the code; real activity may behave differently, but the limit has to be decided before calibration.
 
 Decision on 2 December 2026: Isolation Forest alone (option A), limit documented. Fallback (option B): a check of each count against its maximum in training (about 20 lines, no new library), to add only if the unusual-activity test on real data at the joint session is missed.
+
+## 9. Interface with laptop 1
+
+On 2 December 2026 laptop 1 proposed the interface between the laptops in `docs/integration-laptop1-laptop2.md` (commit `7039885`); laptop 2 answered the same day in that file. Summary of laptop 2's answer:
+
+| Point | Answer |
+|---|---|
+| Two calls: `POST /analyze` (fast, no model) then `POST /explain` (model) | Agreed; replaces the names `/decide` and `/analyze` considered for step A.6 |
+| `level` always present, score detail always returned | Agreed; `level` is the base level in `/analyze`, the final level in `/explain` |
+| API on `10.10.10.20:8000`, Windows firewall limited to 10.10.10.10 | Agreed |
+| `X-API-Key` | Agreed; key in an ignored `.env`, exchanged in person; `/health` without key |
+| Timeouts 10 s and 90 s; API down gives an IRIS alert "analysis unavailable" and no response | Agreed |
+| Kali's address removed from MISP; T-05 indicator 10.10.30.66 and `malicious.test.lab` | Agreed; laptop 2 adds two OPNsense rules on TARGETS (one port to 10.10.30.66, DNS to the firewall), updates the fixtures and adds a T-05 fixture |
+| Wazuh archives, 7-day retention, read-only indexer user on port 9200 | Agreed; port 9200 open only to 10.10.10.20 on the SOC link, certificate checked with Wazuh's root certificate |
+| Grouping (BF-04) in the API | Agreed: key rule plus source (agent without source), 10-minute gap, `group_key`, `new_group` as strings, `group_count`, state in memory; `/explain` only for a new group, because Ollama explains one alert at a time. Deviation from the brief (Shuffle groups in the brief), to state in the report |
+| Joint session | Agreed, plus: at least 5 hours of normal activity with the link up, secrets exchanged in person, T-05 rules ready; memory of laptop 2 with everything running to measure before |
+
+Points with a laptop 2 detail are to be confirmed by laptop 1. The date of the joint session is to be fixed by the team.

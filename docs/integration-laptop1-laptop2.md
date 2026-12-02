@@ -1,6 +1,6 @@
 # Interface between laptop 1 and laptop 2
 
-Status: **proposed by laptop 1 on 2 December 2026, to be agreed by laptop 2.** Each point is marked "agreed" once both sides accept it; nothing that changes what the other laptop receives is applied before.
+Status: **proposed by laptop 1 on 2 December 2026, answered by laptop 2 on 2 December 2026.** Each point is marked "agreed" once both sides accept it; nothing that changes what the other laptop receives is applied before. "Agreed (laptop 2 detail)" means laptop 2 accepts and adds a detail that laptop 1 still has to confirm; points added by laptop 2 are marked "proposed by laptop 2".
 
 This file fixes what crosses the cable between the SOC (laptop 1: Wazuh, Shuffle, MISP, DFIR-IRIS) and the AI engine (laptop 2: analysis API, Ollama). Details of each side stay in its phase journals.
 
@@ -9,13 +9,13 @@ This file fixes what crosses the cable between the SOC (laptop 1: Wazuh, Shuffle
 | Point | Proposal | Reason | Status |
 |---|---|---|---|
 | Body | `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.body.response.Attribute}`, as in `ai-engine/app/alert.py` | Already defined by laptop 2; same variables as the working IRIS node | agreed (laptop 2, step A.1) |
-| Two calls | `POST /analyze`: trimming, MISP, anomaly, base score, `level`, `respond_before_llm`, without the language model, answer in about a second. Then `POST /explain` with the same body: explanation, label, final score, `level`, `respond` | The explanation takes 12 to 27 s; the response to a high base score must not wait (BNF-01, `respond_before_llm` in `app/scoring.py`) | proposed |
-| `level` | Always present, one of `low`, `medium`, `high` | Shuffle branches with `equals` on it: tested reliable (`docs/phases/phase-3-laptop1.md`, step 3.0); a missing field is not reliable | proposed |
-| Score detail | Always returned (severity, MISP, anomaly, LLM, base, final), copied into the IRIS case | BNF-05, BF-14 | proposed |
-| Address | API listening on `10.10.10.20:8000` (not `localhost`); Windows firewall of laptop 2 allows only 10.10.10.10 on that port | Shuffle runs in the soc VM | proposed |
-| Authentication | Header `X-API-Key`, one key for Shuffle, kept outside the repository on both sides | BNF-02: one key per integration | proposed |
-| Timeouts | Shuffle waits 10 s for `/analyze`, 90 s for `/explain` (model loading included) | Measured times on laptop 2 | proposed |
-| API down | Shuffle still creates the IRIS alert, marked "analysis unavailable"; no automatic response | An incident is never lost; no action without a score | proposed |
+| Two calls | `POST /analyze`: trimming, MISP, anomaly, base score, `level`, `respond_before_llm`, without the language model, answer in about a second. Then `POST /explain` with the same body: explanation, label, final score, `level`, `respond` | The explanation takes 12 to 27 s; the response to a high base score must not wait (BNF-01, `respond_before_llm` in `app/scoring.py`) | agreed |
+| `level` | Always present, one of `low`, `medium`, `high` | Shuffle branches with `equals` on it: tested reliable (`docs/phases/phase-3-laptop1.md`, step 3.0); a missing field is not reliable | agreed. Laptop 2 detail: in `/analyze` it is the level of the base score, in `/explain` the final level |
+| Score detail | Always returned (severity, MISP, anomaly, LLM, base, final), copied into the IRIS case | BNF-05, BF-14 | agreed |
+| Address | API listening on `10.10.10.20:8000` (not `localhost`); Windows firewall of laptop 2 allows only 10.10.10.10 on that port | Shuffle runs in the soc VM | agreed |
+| Authentication | Header `X-API-Key`, one key for Shuffle, kept outside the repository on both sides | BNF-02: one key per integration | agreed (laptop 2 detail): the key is in an ignored `.env` on laptop 2 and exchanged in person at the joint session, never through the repository; `GET /health` answers without a key (it returns no data), so the link can be checked first |
+| Timeouts | Shuffle waits 10 s for `/analyze`, 90 s for `/explain` (model loading included) | Measured times on laptop 2 | agreed (model timeout inside the API: 60 s) |
+| API down | Shuffle still creates the IRIS alert, marked "analysis unavailable"; no automatic response | An incident is never lost; no action without a score | agreed. Same rule when only the model fails: `/explain` still answers, with no explanation and an `error` field |
 
 ## 2. MISP test indicators
 
@@ -25,18 +25,18 @@ Problem: every attack of the lab comes from Kali, so every alert gets the 25 MIS
 
 | Point | Proposal | Status |
 |---|---|---|
-| Kali's address | Removed from MISP | proposed |
-| T-05 indicator | A second address on Kali used only as a "command and control" destination, for example 10.10.30.66, as `ip-dst`; `malicious.test.lab` resolves to it (host override on OPNsense) | proposed; the address and how Suricata sees a blocked outgoing connection to check on laptop 2 |
+| Kali's address | Removed from MISP | agreed. Consequence noted by laptop 2: SSH brute force (T-01) keeps a base score of 33 without MISP, so it reaches "high" through the calibration of the thresholds and the model's label |
+| T-05 indicator | A second address on Kali used only as a "command and control" destination, for example 10.10.30.66, as `ip-dst`; `malicious.test.lab` resolves to it (host override on OPNsense) | agreed (laptop 2 detail): OPNsense needs two new rules on TARGETS, done by laptop 2: targets to 10.10.30.66 on one port only, and DNS from the targets to the firewall (neither is allowed today). Still to check on laptop 2: how Suricata sees this outgoing connection |
 | Lookup | Source, destination (both namings) and DNS domain: done on laptop 1 (step 3.1) | done |
-| Consequence for laptop 2 | `tests/fixtures/ssh_bruteforce_5712.json` without MISP attributes; calibration note of `phase-3-laptop2.md` already assumes no MISP match for SSH | to do by laptop 2 after agreement |
+| Consequence for laptop 2 | `tests/fixtures/ssh_bruteforce_5712.json` without MISP attributes; calibration note of `phase-3-laptop2.md` already assumes no MISP match for SSH | agreed: laptop 2 removes the Kali attributes from the SSH and web fixtures and adds a T-05 fixture (connection to 10.10.30.66) so that the MISP match stays tested |
 
 ## 3. Raw activity for the anomaly model
 
 | Point | Proposal | Status |
 |---|---|---|
-| Source | Wazuh archives enabled on the soc VM (`logall_json`, Filebeat archives, index `wazuh-archives-*`) while normal activity is recorded and during the scenarios | recommended by laptop 2 (step 8); proposed |
-| Retention | Archive indices deleted after 7 days (index policy); disk checked before and after the recording (44 GB free on 2 December) | proposed |
-| Access | Indexer user for the AI engine, read only on `wazuh-alerts-*` and `wazuh-archives-*`; laptop 2 reaches `10.10.10.10:9200`; password kept outside the repository | proposed |
+| Source | Wazuh archives enabled on the soc VM (`logall_json`, Filebeat archives, index `wazuh-archives-*`) while normal activity is recorded and during the scenarios | agreed |
+| Retention | Archive indices deleted after 7 days (index policy); disk checked before and after the recording (44 GB free on 2 December) | agreed |
+| Access | Indexer user for the AI engine, read only on `wazuh-alerts-*` and `wazuh-archives-*`; laptop 2 reaches `10.10.10.10:9200`; password kept outside the repository | agreed (laptop 2 details): port 9200 accepts only 10.10.10.20 from the SOC link; laptop 2 checks the indexer's certificate with Wazuh's root certificate (`root-ca.pem`, public, given at the joint session) instead of disabling verification |
 
 ## 4. Grouping of repeated alerts (BF-04)
 
@@ -45,7 +45,15 @@ Problem: every attack of the lab comes from Kali, so every alert gets the 25 MIS
 | In Shuffle (cache of the Shuffle Tools app, key rule + source, time window) | As in the brief | Hard to test; state in Shuffle |
 | In the analysis API (small table, same key and window), returning `group_key` and `new_group` (`true` / `false`) | Tested Python code, like the rest of the API; Shuffle only branches with `equals` | Deviation from the brief to state in the report |
 
-Proposal: in the analysis API, Shuffle adds new alerts of an existing group to the same IRIS case. Status: to decide together.
+Proposal: in the analysis API, Shuffle adds new alerts of an existing group to the same IRIS case. Status: **agreed by laptop 2**, with these details (to confirm by laptop 1):
+
+| Detail | Proposal by laptop 2 | Reason |
+|---|---|---|
+| Where | `/analyze` returns `group_key`, `new_group` (the strings `"true"` or `"false"`, for `equals`) and `group_count` (alerts in the group so far) | Decided in the fast call, before any response |
+| Key | Wazuh rule identifier plus source address; the agent identifier when the alert has no source address | Brief: "same rule, same origin" |
+| Window | A group stays open while its alerts arrive less than 10 minutes apart | Same length as the anomaly windows; to adjust on the scenarios |
+| `/explain` | Called by Shuffle only when `new_group` is `"true"` | Ollama explains one alert at a time (about 15 s each): a scan giving 10 alerts would otherwise queue 150 s and exceed the 90 s timeout |
+| State | Kept in memory by the API; a restart of the API opens new groups | Lightest; a lost group only means one more IRIS case |
 
 ## 5. Joint session
 
@@ -55,6 +63,18 @@ Proposal: in the analysis API, Shuffle adds new alerts of an existing group to t
 | Field names of Suricata and Sysmon alerts checked on real alerts | both |
 | Period of normal activity recorded for the anomaly model | both |
 | `http://10.10.10.20:8000/health` reached from the soc VM | both |
+| Added by laptop 2: normal activity needs at least 5 hours (30 windows of 10 minutes per machine, an estimate), with the link up the whole time: plan a long session or let the recording run | both |
+| Added by laptop 2: API key and indexer password exchanged in person, never through the repository | both |
+| Added by laptop 2: T-05 rules on OPNsense (section 2) in place and tested | laptop 2 |
+
+Status: agreed, with the laptop 2 additions to confirm by laptop 1.
+
+Before the session (proposed by laptop 2):
+
+| Laptop | Ready before the joint session |
+|---|---|
+| Laptop 2 | `/analyze`, `/explain`, grouping and the API key; Windows firewall rule; memory measured with the four lab VMs, Ollama with Gemma 3 4B and the API running together (never tested yet) |
+| Laptop 1 | MISP indicators redesigned; read-only indexer user; archives and retention configured but switched off until the recording |
 
 ## 6. Who changes what
 
@@ -63,3 +83,5 @@ Proposal: in the analysis API, Shuffle adds new alerts of an existing group to t
 | `ai-engine/`, `docs/phases/*-laptop2.md`, `infra/laptop2-*` | laptop 2 |
 | `shuffle/`, `infra/laptop1-soc/`, `docs/phases/*-laptop1.md` | laptop 1 |
 | This file, `docs/PROJECT_STATUS.md` | both, each in its own sections; always `git pull --rebase` first |
+
+Status: agreed.

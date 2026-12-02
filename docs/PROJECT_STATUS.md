@@ -101,7 +101,7 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 - Targets to attack zone traffic: blocked for now; open only if a scenario needs it.
 - Cable sessions or a VPN (Tailscale was studied) for integration while apart.
 - Raw activity for the anomaly model: Wazuh archives (`logall_json`, index `wazuh-archives-*`) must be enabled on the soc VM, at least while normal activity is recorded and during the scenarios (disk use); recommendation in `docs/phases/phase-3-laptop2.md`, step 8.
-- Interface between the laptops (API calls, MISP indicators, archives, grouping): proposals in `docs/integration-laptop1-laptop2.md`, to agree.
+- Interface between the laptops (API calls, MISP indicators, archives, grouping): `docs/integration-laptop1-laptop2.md`, proposed by laptop 1 and answered by laptop 2 on 2 December (all points agreed, some with details to confirm by laptop 1; grouping in the API). Date of the joint session to fix.
 - Notification channel (Telegram, Discord or email). Note: it needs permanent outbound internet from the soc VM, and the cancel link only works from a machine on the SOC network.
 
 ## 4. Work required on laptop 1
