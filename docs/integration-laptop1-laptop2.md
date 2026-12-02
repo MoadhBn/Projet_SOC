@@ -25,8 +25,8 @@ Problem: every attack of the lab comes from Kali, so every alert gets the 25 MIS
 
 | Point | Proposal | Status |
 |---|---|---|
-| Kali's address | Removed from MISP | agreed. Consequence noted by laptop 2: SSH brute force (T-01) keeps a base score of 33 without MISP, so it reaches "high" through the calibration of the thresholds and the model's label |
-| T-05 indicator | A second address on Kali used only as a "command and control" destination, for example 10.10.30.66, as `ip-dst`; `malicious.test.lab` resolves to it (host override on OPNsense) | agreed (laptop 2 detail): OPNsense needs two new rules on TARGETS, done by laptop 2: targets to 10.10.30.66 on one port only, and DNS from the targets to the firewall (neither is allowed today). Still to check on laptop 2: how Suricata sees this outgoing connection |
+| Kali's address | Removed from MISP | agreed; **done on laptop 1** on 2 December (`phase-3-laptop1.md`, step 3.4; `restSearch` on 10.10.30.10 returns nothing). Consequence noted by laptop 2: SSH brute force (T-01) keeps a base score of 33 without MISP, so it reaches "high" through the calibration of the thresholds and the model's label |
+| T-05 indicator | A second address on Kali used only as a "command and control" destination, for example 10.10.30.66, as `ip-dst`; `malicious.test.lab` resolves to it (host override on OPNsense) | agreed (laptop 2 detail): OPNsense needs two new rules on TARGETS, done by laptop 2: targets to 10.10.30.66 on one port only, and DNS from the targets to the firewall (neither is allowed today). Still to check on laptop 2: how Suricata sees this outgoing connection. MISP side **done on laptop 1** on 2 December: `ip-dst` 10.10.30.66 added, `domain` kept (step 3.4) |
 | Lookup | Source, destination (both namings) and DNS domain: done on laptop 1 (step 3.1) | done |
 | Consequence for laptop 2 | `tests/fixtures/ssh_bruteforce_5712.json` without MISP attributes; calibration note of `phase-3-laptop2.md` already assumes no MISP match for SSH | agreed: laptop 2 removes the Kali attributes from the SSH and web fixtures and adds a T-05 fixture (connection to 10.10.30.66) so that the MISP match stays tested |
 
@@ -97,6 +97,8 @@ Laptop 2, 2 December 2026: the first three amendments are **agreed and in the co
 Both answers carry `score` (severity, misp, anomaly, llm, base, final) and `level`; `/explain` adds `label`, `summary`, `justification` and `error`. A restart of the API forgets the stored analyses (`/explain` then answers 404) and the open groups. The anomaly component is 0 until the API reads the indexer.
 
 Point for laptop 1 (laptop 2, 2 December 2026): the MISP lookup (step 3.1) does not read `data.win.eventdata.destinationIp`. A T-05 alert raised on a Sysmon network connection (event 3) would get no MISP match on 10.10.30.66; adding it as a sixth value of the lookup's list would cover it. The API already reads it (`phase-3-laptop2.md`, section 12).
+
+Laptop 1, 2 December 2026: **done**. The lookup now has seven values, with `win.eventdata.sourceIp` and `destinationIp`; the IRIS context takes the addresses from any of the three namings. Tested with a Sysmon event 3 alert to 10.10.30.66: MISP match `ip-dst` (`phase-3-laptop1.md`, step 3.1b). The API key was received in person on 2 December.
 
 Laptop 1 notes on its own tasks:
 

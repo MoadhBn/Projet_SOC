@@ -1,6 +1,6 @@
 # Phase 3: AI engine, Shuffle side (laptop 1)
 
-Status: started 2 December 2026. Steps 3.0 to 3.3 done; joint session of 2 December done on the laptop 1 side (3.6): cable, agents, UC-02 checked up to IRIS, alert noise measured and tuned. Remaining before the playbook calls the API: MISP indicators (3.4), indexer access and archives (3.5), T-05 rule (3.5b).
+Status: started 2 December 2026. Steps 3.0 to 3.3 done; joint session of 2 December done on the laptop 1 side (3.6): cable, agents, UC-02 checked up to IRIS, alert noise measured and tuned. MISP indicators redesigned (3.4), Sysmon network fields added to the lookup (3.1b), IRIS test and noise alerts closed (3.6c). Remaining before the playbook calls the API: indexer access and archives (3.5), T-05 rule (3.5b).
 
 This file is the journal of phase 3 on laptop 1.
 
@@ -14,13 +14,15 @@ On laptop 1, phase 3 connects the Shuffle playbook to the analysis API of laptop
 |---|---|---|
 | 3.0 | Shuffle branch conditions tested on a separate workflow | done |
 | 3.1 | MISP lookup on source, destination and DNS domain | done |
+| 3.1b | Sysmon network fields (`sourceIp`, `destinationIp`) added to the MISP lookup and the IRIS context | done (2 December) |
 | 3.2 | Services restart by themselves (BNF-06) | done (checked, nothing to change) |
 | 3.3 | Interface with the analysis API agreed with laptop 2 | agreed on 2 December (four amendments, section 6 of the interface file) |
-| 3.4 | MISP test indicators redesigned | agreed, to do |
+| 3.4 | MISP test indicators redesigned | done (2 December) |
 | 3.5 | Wazuh archives and read-only indexer access for the anomaly model, port 9200 limited to 10.10.10.20 | agreed, to do |
 | 3.5b | Wazuh custom rule and CDB list for T-05 and UC-08 (Sysmon events 3 and 22) | agreed, to do |
 | 3.6 | Joint session, laptop 1 side: cable, agents, use cases checked up to IRIS | done (2 December); normal activity not recorded yet (needs 3.5) |
 | 3.6b | Tuning of the alerts sent to Shuffle (noise measured at the joint session) | done (2 December) |
+| 3.6c | IRIS cleanup: test and noise alerts of the session closed through the API | done (2 December) |
 | 3.7 | Playbook v2: call of the API, branches by level, IRIS cases | waiting for `/analyze` on laptop 2 |
 | 3.8 | Grouping of repeated alerts (BF-04) | owner to agree (3.3) |
 
@@ -84,6 +86,56 @@ Test with five alerts in the format of Wazuh's integration, posted to the produc
 | 2c-5 none | none | empty | none |
 
 Each execution ran its three nodes (3 + 0 = 3). The variable inside the argument of `default` is replaced by Shuffle (2c-2 shows the address from `src_ip`). IRIS alerts 14 to 18 closed after the test. The Suricata and Sysmon field names are those expected from Wazuh's decoders; they are confirmed on the first real alerts (joint session).
+
+### Step 3.1b: Sysmon network fields in the MISP lookup (done, 2 December 2026)
+
+Found by laptop 2 (`docs/integration-laptop1-laptop2.md`, section 6; `phase-3-laptop2.md`, section 12): a T-05 alert raised on a Sysmon network connection (event 3) carries its addresses in `data.win.eventdata.sourceIp` and `destinationIp`, which the lookup of step 3.1 did not read; such an alert would have had no MISP match on the C2 address.
+
+| Node | Change |
+|---|---|
+| MISP_lookup | Seven values: `srcip`, `src_ip`, `win.eventdata.sourceIp`, `dstip`, `dest_ip`, `win.eventdata.destinationIp`, `win.eventdata.queryName`, each `none` when missing |
+| Create_IRIS_alert_MISP | `src_ip` and `dst_ip` of the context taken from the first present of the three namings (two chained Liquid `default` filters) |
+
+Test with four alerts posted to the webhook (rule 100, level 10), after step 3.4:
+
+| Alert | Fields | IRIS context | MISP |
+|---|---|---|---|
+| 3.1b-1, SSH from Kali | `srcip` 10.10.30.10 | src 10.10.30.10 | none (Kali no longer an indicator) |
+| 3.1b-2, Suricata to the C2 | `src_ip` 10.10.20.10, `dest_ip` 10.10.30.66 | src 10.10.20.10, dst 10.10.30.66 | `ip-dst` 10.10.30.66 |
+| 3.1b-3, Sysmon event 3 to the C2 | `win.eventdata.sourceIp` 10.10.20.10, `destinationIp` 10.10.30.66, `destinationPort` 443 | src 10.10.20.10, dst 10.10.30.66 (third level of the `default` chain) | `ip-dst` 10.10.30.66, comment "C2 address on Kali, used only by scenario T-05" |
+| 3.1b-4, no address | none | empty | none |
+
+IRIS alerts 485 to 488, closed after the test. The real Sysmon event 3 field names are confirmed with the T-05 rule (step 3.5b).
+
+### Step 3.4: MISP test indicators (done, 2 December 2026)
+
+Agreed in `docs/integration-laptop1-laptop2.md`, section 2. Changed in the MISP web interface with the administrator account (the key used by Shuffle is read-only), event 1 "SOC lab - test indicators (T-05, UC-08)":
+
+| Attribute | Before | After |
+|---|---|---|
+| `ip-src` 10.10.30.10 (Kali) | present | deleted (soft delete, kept in the history) |
+| `ip-dst` 10.10.30.10 (Kali) | present | deleted (soft delete) |
+| `domain` malicious.test.lab | present | kept |
+| `ip-dst` 10.10.30.66 | absent | added: category Network activity, for IDS, distribution "inherit event", comment "C2 address on Kali, used only by scenario T-05" |
+
+| Test | Result |
+|---|---|
+| `restSearch` with the read-only key: 10.10.30.10, 10.10.30.66, malicious.test.lab | 0; 1 (`ip-dst`); 1 (`domain`) |
+| Alert from Kali (`srcip` 10.10.30.10) posted to the webhook | IRIS alert 483, no MISP attribute |
+| Alert to the C2 (`src_ip` 10.10.20.10, `dest_ip` 10.10.30.66) | IRIS alert 484, `ip-dst` 10.10.30.66 (attribute 4, event 1) |
+
+Effect on the scores: an attack from Kali no longer gets the 25 MISP points; only a connection to 10.10.30.66 or a query for `malicious.test.lab` does. The address 10.10.30.66 on Kali and the OPNsense rules for T-05 are laptop 2's part.
+
+### Step 3.6c: IRIS cleanup (done, 2 December 2026)
+
+464 alerts of the session were still "New" (mostly the noise of step 3.6). Closed through the IRIS API with a script kept on the VM (`~/iris_close.py`, no key inside: the key is passed in an environment variable read with `read -s`). Identifiers read from the API first: status Closed 6; resolutions True Positive Without Impact 3, Not Applicable 4. Each alert was classified by its `rule-<id>` tag:
+
+| Rules | Alerts | Resolution |
+|---|---|---|
+| 19007, 19005, 510, 92213, 92201, 92204, 60602 (noise of step 3.6) | 449 | Not Applicable |
+| 86601, 92057, 2502, 5712 (the attacks of the session) | 15 | True Positive Without Impact |
+
+Run in three modes: `list` (counts only, no change; no alert without tag), `test` (alerts 19 and 20 closed, checked in the interface), `apply` (462 closed, 0 errors). Alerts left "New": 0. Nothing was deleted: the alerts stay available as evidence, among them 469 (UC-01) and 472 (UC-02). The one 92213 alert raised by `powershell.exe` during the UC-02 test (473) is closed as Not Applicable with the other 92213 alerts.
 
 ### Step 3.2: services restart by themselves (done, 2 December 2026)
 
@@ -154,6 +206,8 @@ Limit for the report: a file named exactly `__PSScriptPolicyTest_x.y.ps1` in a T
 |---|---|
 | Phase 2 branch condition "is empty" on a missing field did not stop its branch | `equals` tested on a separate workflow: reliable; branches only on values always present |
 | Suricata alerts, destinations and DNS domains not looked up in MISP | Lookup on a list of five values, tested on MISP alone then end to end |
-| Kali's address is a MISP indicator, so every lab attack gets the MISP points | Redesign proposed in `docs/integration-laptop1-laptop2.md`, applied after agreement |
+| Kali's address is a MISP indicator, so every lab attack gets the MISP points | Redesign agreed in `docs/integration-laptop1-laptop2.md`; Kali's attributes deleted and the C2 address 10.10.30.66 added (step 3.4) |
+| Sysmon network connections not looked up in MISP (found by laptop 2) | `win.eventdata.sourceIp` and `destinationIp` added to the lookup and the IRIS context (step 3.1b) |
+| 464 alerts left "New" in IRIS after the session | Closed through the API in three checked modes, with a resolution per rule (step 3.6c) |
 | 458 alerts sent to Shuffle on the session day, about 430 of them noise (SCA, rootcheck, PowerShell's own files, Disk Cleanup) | Noise measured by rule and agent, proven on samples, lowered by five child rules; threshold kept at 7 |
 | A first count by level compared levels as text, so levels 10 to 15 were missed | Corrected with a numeric comparison (`lv+0`) |

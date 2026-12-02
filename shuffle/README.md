@@ -14,7 +14,7 @@ Wazuh alerts (webhook) -> Change_Me -> MISP_lookup -> Create_IRIS_alert_MISP
 |---|---|---|
 | Wazuh alerts | Webhook trigger | Receives each alert sent by Wazuh's built-in `shuffle` integration |
 | Change_Me | Shuffle Tools 1.2.0, `repeat_back_to_me` | Returns the alert (`$exec`), so that every execution shows what Wazuh sent |
-| MISP_lookup | http 1.4.0, POST | `https://10.10.10.10:9443/attributes/restSearch` with five values: source and destination address in both Wazuh namings (`srcip`, `src_ip`, `dstip`, `dest_ip`) and the Sysmon DNS query; `none` for each missing one |
+| MISP_lookup | http 1.4.0, POST | `https://10.10.10.10:9443/attributes/restSearch` with seven values: source and destination address in the three Wazuh namings (`srcip`/`dstip` for sshd and web logs, `src_ip`/`dest_ip` for Suricata, `win.eventdata.sourceIp`/`destinationIp` for Sysmon network connections) and the Sysmon DNS query (`queryName`); `none` for each missing one |
 | Create_IRIS_alert_MISP | http 1.4.0, POST | `https://10.10.10.10:8443/alerts/add`: IRIS alert with the Wazuh rule, source and destination address, the MISP attributes found and the full Wazuh alert |
 
 ## What was removed from the export
