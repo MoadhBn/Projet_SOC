@@ -1,6 +1,6 @@
 # Phase 3: AI engine, Shuffle side (laptop 1)
 
-Status: started 2 December 2026. Steps 3.0 to 3.3 done; joint session of 2 December done on the laptop 1 side (3.6): cable, agents, UC-02 checked up to IRIS, alert noise measured and tuned. MISP indicators redesigned (3.4), Sysmon network fields added to the lookup (3.1b), IRIS test and noise alerts closed (3.6c). Remaining before the playbook calls the API: indexer access and archives (3.5), T-05 rule (3.5b).
+Status: started 2 December 2026. Steps 3.0 to 3.3 done; joint session of 2 December done on the laptop 1 side (3.6): cable, agents, UC-02 checked up to IRIS, alert noise measured and tuned. MISP indicators redesigned (3.4), Sysmon network fields added to the lookup (3.1b), IRIS test and noise alerts closed (3.6c). Indexer access for the analysis API done (3.5): read-only user, port 9200 limited to laptop 2, archives switched on and off by a script with a 7-day retention, all tested. Remaining before the playbook calls the API: T-05 rule (3.5b).
 
 This file is the journal of phase 3 on laptop 1.
 
@@ -18,7 +18,7 @@ On laptop 1, phase 3 connects the Shuffle playbook to the analysis API of laptop
 | 3.2 | Services restart by themselves (BNF-06) | done (checked, nothing to change) |
 | 3.3 | Interface with the analysis API agreed with laptop 2 | agreed on 2 December (four amendments, section 6 of the interface file) |
 | 3.4 | MISP test indicators redesigned | done (2 December) |
-| 3.5 | Wazuh archives and read-only indexer access for the anomaly model, port 9200 limited to 10.10.10.20 | agreed, to do |
+| 3.5 | Wazuh archives and read-only indexer access for the anomaly model, port 9200 limited to 10.10.10.20 | done (2 December); archives off until the recording |
 | 3.5b | Wazuh custom rule and CDB list for T-05 and UC-08 (Sysmon events 3 and 22) | agreed, to do |
 | 3.6 | Joint session, laptop 1 side: cable, agents, use cases checked up to IRIS | done (2 December); normal activity not recorded yet (needs 3.5) |
 | 3.6b | Tuning of the alerts sent to Shuffle (noise measured at the joint session) | done (2 December) |
@@ -146,6 +146,71 @@ Run in three modes: `list` (counts only, no change; no alert without tag), `test
 
 BNF-06 is met for the services: they start with the VM and after a crash. `unless-stopped` only leaves down a container stopped by hand. Nothing changed.
 
+### Step 3.5: indexer access for the analysis API (done, 2 December 2026)
+
+Agreed in `docs/integration-laptop1-laptop2.md`, section 3. Laptop 2 reads the indexer for the anomaly component (`ai-engine/app/indexer.py`, URL `https://wazuh.indexer:9200`, index `wazuh-archives-4.x-*`).
+
+#### 3.5a: state before the change (read only)
+
+| Check | Result | Consequence |
+|---|---|---|
+| Indexer certificate (`wazuh.indexer.pem`) | Subject and only SAN `DNS:wazuh.indexer`, valid until November 2036 | Laptop 2 maps `wazuh.indexer` to 10.10.10.10 in its `hosts` file and verifies with `root-ca.pem` (public, given by hand, not in the repository); certificates not regenerated |
+| `docker port`, `ss -ltn` | 9200 published on `0.0.0.0` and `[::]` | Reachable from every machine of the SOC link |
+| `iptables -S DOCKER-USER` | Empty chain; no `iptables-persistent` | Rules to add, persistence to provide |
+| Archives | `<logall_json>no</logall_json>` in `wazuh_manager.conf`; Filebeat `archives: enabled: false` | Off, as agreed |
+| Template `/etc/filebeat/wazuh-template.json` | `index_patterns`: `wazuh-alerts-4.x-*` and `wazuh-archives-4.x-*` | Archive indices get Wazuh's mapping |
+| Disk | 37 GB used, 43 GB free | Enough for 7 days of archives |
+
+Read in the official image (wazuh-docker tag v4.14.9, `build-docker-images/wazuh-manager/config/`): `ossec.conf` is copied at each start from the mounted host file; `/etc/filebeat/filebeat.yml` and `etc/lists/malicious-ioc/*` are in `PERMANENT_DATA_EXCP` (`permanent_data.env`): `0-wazuh-init` puts the image's copy back when a new container is created (the temporary `data_tmp` folder is deleted after the first start, so a restart of the same container keeps local changes); `services.d/filebeat/finish` stops the whole container when Filebeat exits, so Filebeat cannot be restarted alone.
+
+#### 3.5b: read-only user
+
+Created in the dashboard (Indexer management, Security): role `ai_engine_read` with cluster permission `cluster_composite_ops_ro` and index permission `read` on `wazuh-alerts-*` and `wazuh-archives-*`, no document or field restriction, no tenant; internal user `ai-engine` (random password, given by hand to laptop 2, kept nowhere in the repository) mapped to the role.
+
+| Test (from the VM) | Result |
+|---|---|
+| `GET wazuh-alerts-*/_count` | `count` 1244 |
+| `PUT ai-engine-write-test` | 403 `no permissions for [indices:admin/create]` |
+| `GET .opendistro_security/_search` | 403 |
+
+Limit: the user is stored in the indexer's security index; running `securityadmin` again with the configuration files (for example for a new `admin` password) would remove it, and it would have to be created again.
+
+#### 3.5c: port 9200 limited to laptop 2
+
+Docker's published ports are not filtered by `ufw`; rules go in the `DOCKER-USER` chain. `soc-docker-user.sh` (copy in `infra/laptop1-soc/wazuh/`), installed as `/usr/local/sbin/soc-docker-user.sh` and run after Docker by `soc-docker-user.service` (enabled), adds idempotently:
+
+| Rule | Effect |
+|---|---|
+| `DOCKER-USER -i ens34 ... --ctorigdstport 9200 -j DROP` | Nothing from the NAT side |
+| `DOCKER-USER -i ens33 ... --ctorigdstport 9200 ! -s 10.10.10.20 -j DROP` | Only laptop 2 from the SOC link |
+| `ip6tables INPUT --dport 9200 -j DROP` | No IPv6 access (`ens33` has no IPv6 address; precaution) |
+
+| Test | Result |
+|---|---|
+| Laptop 2: `Test-NetConnection 10.10.10.10 -Port 9200` | True |
+| Laptop 2: `curl.exe -u ai-engine .../wazuh-alerts-*/_count` | `count` 1245 |
+| Laptop 1 host: `curl.exe --max-time 10 https://10.10.10.10:9200/` | `000` (no connection) |
+| VM: `curl https://127.0.0.1:9200`, `https://10.10.10.10:9200` | 401, 401 (indexer answers locally) |
+| After a reboot of the VM | Service `active`, both rules present, 18 containers |
+
+#### 3.5d: archives, switched on only when needed
+
+`archives.sh` (copy in `infra/laptop1-soc/wazuh/`, run from `~/wazuh-docker/single-node`): `status`; `on` sets `<logall_json>yes</logall_json>` in the host file, recreates the manager, then sets `archives: enabled: true` in Filebeat and restarts the same container; `off` sets `no` and recreates (the new container gets the image's Filebeat file back). The script checks the folder and that the file has exactly one `<logall_json>`. Limit: any later recreation of the manager switches Filebeat archives off again; run `on` again after it.
+
+Retention: index state management policy `soc-archives-7d` (copy in `infra/laptop1-soc/wazuh/ism-soc-archives-7d.json`), created in the dashboard: archive indices deleted at 7 days, attached automatically to new `wazuh-archives-*` indices (`ism_template`).
+
+| Test | Result |
+|---|---|
+| `status` before | `no`, `no`, `archives enabled: false` |
+| `on` | `yes`, `yes`, `archives enabled: true` |
+| A few minutes later, `ai-engine`: `wazuh-archives-4.x-*/_count` | 32 |
+| `_cat/indices` (admin) | `wazuh-archives-4.x-2026.12.02`, 82 documents, 219.1 kB |
+| `_plugins/_ism/explain` | policy `soc-archives-7d` attached |
+| `off` | `no`, `no`, `archives enabled: false` |
+| After `off` | `analysisd`, `remoted`, `integratord` running; 4 agents Active (manager and the three agents) |
+
+Volume: about 2.7 kB per archived event on a quiet lab; the growth during real activity is measured at the start of the recording of normal activity.
+
 ### Step 3.6: joint session, laptop 1 side (done, 2 December 2026)
 
 Cable link: `docs/phases/phase-0-laptop1.md`, step 0.7. Use cases run by laptop 2: `docs/phases/phase-1-laptop2.md`, steps 1.5 and 1.6.
@@ -207,6 +272,9 @@ Limit for the report: a file named exactly `__PSScriptPolicyTest_x.y.ps1` in a T
 | Phase 2 branch condition "is empty" on a missing field did not stop its branch | `equals` tested on a separate workflow: reliable; branches only on values always present |
 | Suricata alerts, destinations and DNS domains not looked up in MISP | Lookup on a list of five values, tested on MISP alone then end to end |
 | Kali's address is a MISP indicator, so every lab attack gets the MISP points | Redesign agreed in `docs/integration-laptop1-laptop2.md`; Kali's attributes deleted and the C2 address 10.10.30.66 added (step 3.4) |
+| Indexer certificate valid for the name `wazuh.indexer` only | Laptop 2 uses that name through its `hosts` file and checks `root-ca.pem` |
+| Port 9200 open to the whole SOC link; `ufw` does not filter Docker ports | `DOCKER-USER` rules applied by a systemd service after Docker, tested from both laptops and after a reboot |
+| Filebeat's archive setting is reset when the manager container is recreated, and Filebeat cannot be restarted alone | `archives.sh`: recreate first, then edit Filebeat and restart the same container |
 | Sysmon network connections not looked up in MISP (found by laptop 2) | `win.eventdata.sourceIp` and `destinationIp` added to the lookup and the IRIS context (step 3.1b) |
 | 464 alerts left "New" in IRIS after the session | Closed through the API in three checked modes, with a resolution per rule (step 3.6c) |
 | 458 alerts sent to Shuffle on the session day, about 430 of them noise (SCA, rootcheck, PowerShell's own files, Disk Cleanup) | Noise measured by rule and agent, proven on samples, lowered by five child rules; threshold kept at 7 |

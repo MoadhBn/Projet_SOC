@@ -1,0 +1,13 @@
+[Unit]
+Description=SOC lab: limit the Wazuh indexer port 9200 to the analysis API
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/soc-docker-user.sh
+
+[Install]
+WantedBy=multi-user.target

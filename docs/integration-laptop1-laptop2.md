@@ -38,6 +38,8 @@ Problem: every attack of the lab comes from Kali, so every alert gets the 25 MIS
 | Retention | Archive indices deleted after 7 days (index policy); disk checked before and after the recording (44 GB free on 2 December) | agreed |
 | Access | Indexer user for the AI engine, read only on `wazuh-alerts-*` and `wazuh-archives-*`; laptop 2 reaches `10.10.10.10:9200`; password kept outside the repository | agreed (laptop 2 details): port 9200 accepts only 10.10.10.20 from the SOC link; laptop 2 checks the indexer's certificate with Wazuh's root certificate (`root-ca.pem`, public, given at the joint session) instead of disabling verification |
 
+Laptop 1, 2 December 2026: **done** (`phase-3-laptop1.md`, step 3.5). User `ai-engine` (role `ai_engine_read`: `read` on `wazuh-alerts-*` and `wazuh-archives-*`, nothing else), password given by hand; port 9200 reachable from 10.10.10.20 only (tested from both laptops, persistent after a reboot); the indexer certificate holds only the name `wazuh.indexer`, so laptop 2 maps it to 10.10.10.10 in its `hosts` file and verifies with `root-ca.pem` (given by hand). Archives: `archives.sh on|off|status` on the soc VM, policy `soc-archives-7d` attached to new archive indices; tested on and off, left **off** until the recording of normal activity.
+
 ## 4. Grouping of repeated alerts (BF-04)
 
 | Option | For | Against |

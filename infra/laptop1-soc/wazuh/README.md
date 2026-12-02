@@ -9,6 +9,9 @@ Official single-node Docker deployment (`wazuh/wazuh-docker`, tag `v4.14.9`), ru
 | `docker-compose.yml` | The official `single-node/docker-compose.yml` of tag v4.14.9, with the three passwords replaced by `${INDEXER_PASSWORD}`, `${DASHBOARD_PASSWORD}` and `${API_PASSWORD}`. Nothing else changed (SHA-256 `8472c14f090787b15fdc6c4b3687c39ec396af413366d5795b49219f3b9eea41`). |
 | `.env.example` | The three variables with placeholder values. |
 | `local_rules.xml` | Local rules of the manager (`/var/ossec/etc/rules/local_rules.xml`): tuning of the noise found at the joint session, see below. |
+| `soc-docker-user.sh`, `soc-docker-user.service` | Port 9200 limited to the analysis API (10.10.10.20), see below. |
+| `archives.sh` | Archives on, off or status, see below. |
+| `ism-soc-archives-7d.json` | Index policy: archive indices deleted after 7 days. |
 
 ## Files that stay on the VM only
 
@@ -77,6 +80,33 @@ sudo docker exec single-node-wazuh.manager-1 /var/ossec/bin/wazuh-control restar
 
 Restart only if `wazuh-analysisd -t` returns 0; otherwise copy the `.bak` file back.
 
+## Access of the analysis API to the indexer
+
+- Indexer user `ai-engine`, role `ai_engine_read` (cluster `cluster_composite_ops_ro`; `read` on `wazuh-alerts-*` and `wazuh-archives-*`), created in the dashboard (Indexer management, Security). Its password is not in the repository. Running `securityadmin` again with the configuration files would remove it.
+- The indexer certificate holds only the name `wazuh.indexer`: clients map it to 10.10.10.10 and verify with `root-ca.pem`.
+- Port 9200 is limited to 10.10.10.20 by rules in Docker's `DOCKER-USER` chain (`ufw` does not filter Docker ports):
+
+```bash
+sudo install -m 755 soc-docker-user.sh /usr/local/sbin/soc-docker-user.sh
+sudo install -m 644 soc-docker-user.service /etc/systemd/system/soc-docker-user.service
+sudo systemctl daemon-reload && sudo systemctl enable --now soc-docker-user.service
+sudo iptables -S DOCKER-USER
+```
+
+To remove the filter: `sudo systemctl disable --now soc-docker-user.service`, then `sudo iptables -F DOCKER-USER` and `sudo ip6tables -D INPUT -p tcp --dport 9200 -j DROP`.
+
+## Archives
+
+Every event (not only alerts) goes to `wazuh-archives-4.x-*` only while archives are on: during the recording of normal activity and the scenarios. From `~/wazuh-docker/single-node`, with `archives.sh` copied there:
+
+```bash
+sudo sh archives.sh status
+sudo sh archives.sh on
+sudo sh archives.sh off
+```
+
+`on` changes `<logall_json>` in `config/wazuh_cluster/wazuh_manager.conf`, recreates the manager, then enables the Filebeat archives and restarts the same container. The image puts its own `filebeat.yml` back in every new container, so any later `docker compose up --force-recreate wazuh.manager` switches Filebeat archives off: run `on` again after it. Retention: policy `soc-archives-7d` (`ism-soc-archives-7d.json`), created in the dashboard (Index Management, State management policies, JSON editor). The plain files in `/var/ossec/logs/archives/` inside the manager also grow while archives are on.
+
 ## Ports published by the VM
 
 | Port | Service | Used by |
@@ -84,7 +114,7 @@ Restart only if `wazuh-analysisd -t` returns 0; otherwise copy the `.bak` file b
 | 443/tcp | Dashboard | Analysts' browser |
 | 1514/tcp, 1515/tcp | Manager: agent events, enrolment | Agents of the targets and of OPNsense (allowed by the firewall towards 10.10.10.10) |
 | 55000/tcp | Wazuh server API | Dashboard; Shuffle in phase 4 (active response) |
-| 9200/tcp | Indexer | Analysis API on laptop 2 (reads events, phase 3) |
+| 9200/tcp | Indexer | Analysis API on laptop 2 only (reads events, phase 3); other sources dropped by the `DOCKER-USER` rules |
 | 514/udp | Syslog | Official default, not used by the design |
 
 Port 443 belongs to Wazuh; MISP and DFIR-IRIS get other ports in phase 2.
