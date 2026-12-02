@@ -8,6 +8,7 @@ Official single-node Docker deployment (`wazuh/wazuh-docker`, tag `v4.14.9`), ru
 |---|---|
 | `docker-compose.yml` | The official `single-node/docker-compose.yml` of tag v4.14.9, with the three passwords replaced by `${INDEXER_PASSWORD}`, `${DASHBOARD_PASSWORD}` and `${API_PASSWORD}`. Nothing else changed (SHA-256 `8472c14f090787b15fdc6c4b3687c39ec396af413366d5795b49219f3b9eea41`). |
 | `.env.example` | The three variables with placeholder values. |
+| `local_rules.xml` | Local rules of the manager (`/var/ossec/etc/rules/local_rules.xml`): tuning of the noise found at the joint session, see below. |
 
 ## Files that stay on the VM only
 
@@ -59,6 +60,22 @@ The manager sends alerts to a Shuffle webhook with Wazuh's built-in `shuffle` in
 - **Apply a change of `wazuh_manager.conf` with `sudo docker compose up -d --force-recreate wazuh.manager`.** A plain `docker compose restart` did not copy the mounted file into `/var/ossec/etc/ossec.conf`; a recreated container does (the data stays in the volumes).
 - Vulnerability detection is disabled (`<vulnerability-detection><enabled>no</enabled>`): with no agent it downloaded about 1 GB and wrote tens of GB to disk per day, and it is not used by the use cases. Set it back to `yes` to enable it.
 - Shuffle receives the alert reformatted by `/var/ossec/integrations/shuffle.py`: `severity` (1 to 3), `title`, `text`, `rule_id`, `timestamp`, `id`, and the complete alert under `all_fields`.
+
+## Local rules (tuning)
+
+`local_rules.xml` lowers proven noise to level 3 (SCA results, rootcheck generic trojan signatures on `/usr/bin`, PowerShell's own execution-policy test files and .NET usage log, Windows Disk Cleanup). Evidence and tests: `docs/phases/phase-3-laptop1.md`, step 3.6b. The file lives in the `wazuh_etc` volume, so it survives container recreation.
+
+Install or update it:
+
+```bash
+sudo docker exec single-node-wazuh.manager-1 cp -p /var/ossec/etc/rules/local_rules.xml /var/ossec/etc/rules/local_rules.xml.bak
+sudo docker cp local_rules.xml single-node-wazuh.manager-1:/var/ossec/etc/rules/local_rules.xml
+sudo docker exec single-node-wazuh.manager-1 sh -c "chown wazuh:wazuh /var/ossec/etc/rules/local_rules.xml && chmod 660 /var/ossec/etc/rules/local_rules.xml"
+sudo docker exec single-node-wazuh.manager-1 /var/ossec/bin/wazuh-analysisd -t
+sudo docker exec single-node-wazuh.manager-1 /var/ossec/bin/wazuh-control restart
+```
+
+Restart only if `wazuh-analysisd -t` returns 0; otherwise copy the `.bak` file back.
 
 ## Ports published by the VM
 

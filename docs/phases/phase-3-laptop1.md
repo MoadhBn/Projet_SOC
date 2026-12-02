@@ -1,6 +1,6 @@
 # Phase 3: AI engine, Shuffle side (laptop 1)
 
-Status: started 2 December 2026, laptop 1 alone. Steps 3.0 to 3.2 done (preparation that needs neither laptop 2 nor the joint session). The interface with the analysis API is proposed in `docs/integration-laptop1-laptop2.md`, to be agreed with laptop 2 before the playbook calls the API.
+Status: started 2 December 2026. Steps 3.0 to 3.3 done; joint session of 2 December done on the laptop 1 side (3.6): cable, agents, UC-02 checked up to IRIS, alert noise measured and tuned. Remaining before the playbook calls the API: MISP indicators (3.4), indexer access and archives (3.5), T-05 rule (3.5b).
 
 This file is the journal of phase 3 on laptop 1.
 
@@ -19,7 +19,8 @@ On laptop 1, phase 3 connects the Shuffle playbook to the analysis API of laptop
 | 3.4 | MISP test indicators redesigned | agreed, to do |
 | 3.5 | Wazuh archives and read-only indexer access for the anomaly model, port 9200 limited to 10.10.10.20 | agreed, to do |
 | 3.5b | Wazuh custom rule and CDB list for T-05 and UC-08 (Sysmon events 3 and 22) | agreed, to do |
-| 3.6 | Joint session: real alerts given to laptop 2, normal activity recorded | waiting for the joint session |
+| 3.6 | Joint session, laptop 1 side: cable, agents, use cases checked up to IRIS | done (2 December); normal activity not recorded yet (needs 3.5) |
+| 3.6b | Tuning of the alerts sent to Shuffle (noise measured at the joint session) | done (2 December) |
 | 3.7 | Playbook v2: call of the API, branches by level, IRIS cases | waiting for `/analyze` on laptop 2 |
 | 3.8 | Grouping of repeated alerts (BF-04) | owner to agree (3.3) |
 
@@ -93,6 +94,60 @@ Each execution ran its three nodes (3 + 0 = 3). The variable inside the argument
 
 BNF-06 is met for the services: they start with the VM and after a crash. `unless-stopped` only leaves down a container stopped by hand. Nothing changed.
 
+### Step 3.6: joint session, laptop 1 side (done, 2 December 2026)
+
+Cable link: `docs/phases/phase-0-laptop1.md`, step 0.7. Use cases run by laptop 2: `docs/phases/phase-1-laptop2.md`, steps 1.5 and 1.6.
+
+| Check on the soc VM | Result |
+|---|---|
+| `agent_control -l` | 001 `target-linux`, 002 `target-win`, 003 `soc-fw.lab.local` (OPNsense), all Active; dashboard: 3 active, Ubuntu 26.04.1, Windows 10 Pro, BSD 15.1; OPNsense agent 4.14.8 (older than the manager, allowed) |
+| `ossec.log`, `authd` | Enrolment of `target-linux` from 10.10.20.20 (10:34 UTC), `target-win` from 10.10.20.10 (10:35), `soc-fw.lab.local` from 10.10.10.254 (10:57), without password ("requested by any") |
+| `Agent key already in use: agent ID '002'` | 8 lines, at 10:38 and from 12:01:55 to 12:02:45 every 10 s, then none: the agent restarts made by laptop 2 to check the enrolment, not a duplicate agent |
+| UC-02 up to IRIS | Rule 92057 at 14:41:27.9 UTC, IRIS alert 472 at 14:41:37 (about 10 s) |
+| Resources after the session | 18 containers, disk 38 GB used, VM 3.5 GiB available, swap 0; Windows host 0.73 GB free with the VM running |
+
+Open point for the report: enrolment needs no password. Port 1515 is reachable only from the targets zone (OPNsense rule 5); an enrolment password is a possible hardening (BNF-02), not done to avoid breaking the enrolled agents.
+
+#### Alert noise
+
+IRIS alert numbers went from 18 (last test of step 3.1) to 481 during the session. The day's `alerts.log` held 458 alerts sent to Shuffle (level 7 or more, or rule 86601), counted by hour, agent and rule:
+
+| Rule | Level | Agent | Alerts | Nature |
+|---|---|---|---|---|
+| 19007 (and 19005) | 7 (9) | target-win | 312 (2), all at 10 h UTC | SCA: CIS benchmark checks failed at enrolment, configuration audit |
+| 510 | 7 | target-linux | 80, all at 10 h UTC | Rootcheck "Trojaned version of file '/usr/bin/ls'", `env`, `date`, `chmod`...: generic signatures on healthy Ubuntu binaries |
+| 92213 | 15 | target-win | 30 | 26 with image `C:\Windows\system32\cleanmgr.exe` (Disk Cleanup) |
+| 92201 | 9 | target-win | 17 at enrolment, more at each PowerShell start | Only `Temp\__PSScriptPolicyTest_<random>.ps1`, written by PowerShell itself |
+| 92204 | 9 | target-win | 2 | `CLR_v4.0\UsageLogs\powershell.exe.log`, .NET usage log |
+| 5712, 2502, 86601, 92057 | 10, 10, 3, 12 | targets, firewall | about 15 | The attacks of the session |
+
+Raising the threshold to 8 was rejected: rule 31103 (web attack, UC-03) and rule 550 (file integrity, UC-07) are level 7.
+
+### Step 3.6b: tuning (done, 2 December 2026)
+
+Child rules in `/var/ossec/etc/rules/local_rules.xml` (copy in `infra/laptop1-soc/wazuh/local_rules.xml`) lower each proven noise to level 3: the alerts stay in Wazuh but are no longer sent to Shuffle.
+
+| Rule | Lowers | Only when |
+|---|---|---|
+| 100010 | SCA 19004, 19005, 19007, 19011, 19014 (every SCA rule of level 7 or more; descriptions checked: "SCA summary", "Status changed from passed to failed"...) | always |
+| 100011 | 510 | full log contains `Trojaned version of file '/usr/bin/` |
+| 100012 | 92201, 92213 | `targetFilename` is `Temp\__PSScriptPolicyTest_<random>.<random>.ps1` |
+| 100013 | 92204 | `targetFilename` ends with `CLR_v4.0[_32]\UsageLogs\powershell.exe.log` |
+| 100014 | 92213 | `image` is `C:\Windows\system32\cleanmgr.exe` |
+
+The patterns were tested beforehand on the real paths (Windows values arrive with doubled backslashes) and refuse `C:\Windows\Temp\evil.ps1` and a `cleanmgr.exe` outside `system32`. One 92213 alert created by `powershell.exe` during the UC-02 test (IRIS 473) is not covered: its file is not known, so it is not treated as noise.
+
+Installation: original saved as `local_rules.xml.bak-orig`; new file copied with `docker cp`, owner `wazuh:wazuh`, mode 660 as the original; `wazuh-analysisd -t` returned 0; `wazuh-control restart` inside the container (the rules directory is in the `wazuh_etc` volume, so no recreation is needed).
+
+| Test (15:16 UTC onwards) | Result |
+|---|---|
+| `wazuh-control status`, `ossec.log` | `analysisd`, `remoted`, `integratord` running; no new error |
+| `powershell.exe -NoProfile -EncodedCommand dwBoAG8AYQBtAGkA` on target-win (answer `target-win\moadh`) | `Rule: 100012 (level 3)` twice and `Rule: 92057 (level 12)`; no 92201 |
+| IRIS | One new alert, rule 92057; none for the test files |
+| Rootcheck | Not forced: Wazuh does not always alert again on a known finding; rule 100011 is checked at the next periodic scan |
+
+Limit for the report: a file named exactly `__PSScriptPolicyTest_x.y.ps1` in a Temp folder no longer raises 92201; its execution is still covered by other rules (92057 for UC-02).
+
 ## 5. Problems met and how they were handled
 
 | Problem | Handling |
@@ -100,3 +155,5 @@ BNF-06 is met for the services: they start with the VM and after a crash. `unles
 | Phase 2 branch condition "is empty" on a missing field did not stop its branch | `equals` tested on a separate workflow: reliable; branches only on values always present |
 | Suricata alerts, destinations and DNS domains not looked up in MISP | Lookup on a list of five values, tested on MISP alone then end to end |
 | Kali's address is a MISP indicator, so every lab attack gets the MISP points | Redesign proposed in `docs/integration-laptop1-laptop2.md`, applied after agreement |
+| 458 alerts sent to Shuffle on the session day, about 430 of them noise (SCA, rootcheck, PowerShell's own files, Disk Cleanup) | Noise measured by rule and agent, proven on samples, lowered by five child rules; threshold kept at 7 |
+| A first count by level compared levels as text, so levels 10 to 15 were missed | Corrected with a numeric comparison (`lv+0`) |

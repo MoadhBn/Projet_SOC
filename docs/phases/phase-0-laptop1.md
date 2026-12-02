@@ -1,6 +1,6 @@
 # Phase 0: SOC infrastructure (laptop 1)
 
-Status: laptop 1 side finished on 12 November 2026. Remaining: step 0.7, the cable link with laptop 2, which needs both laptops in the same place.
+Status: laptop 1 side finished on 12 November 2026; step 0.7, the cable link with laptop 2, done on 2 December 2026. **Phase 0 done.**
 
 This file is the journal of phase 0 on laptop 1. Laptop 2's side is in `phase-0-laptop2.md`.
 
@@ -48,7 +48,7 @@ The team builds in different places. With no cable, the host's Ethernet card has
 | 0.4 | soc VM created, `.vmx` checked before first boot | done |
 | 0.5 | Ubuntu installed: updates, SSH, address, route, swap, text mode | done |
 | 0.6 | Snapshot `phase0-baseline` | done |
-| 0.7 | Cable link with laptop 2 (joint session) | to do |
+| 0.7 | Cable link with laptop 2 (joint session) | done (2 December 2026) |
 
 ## 4. Steps
 
@@ -192,15 +192,31 @@ The ping to the firewall (10.10.10.254) and to the targets is tested in step 0.7
 
 VM shut down cleanly, snapshot `phase0-baseline` taken (powered off, so it holds no memory image). It is the return point if a later installation breaks the VM.
 
-### Step 0.7: cable link with laptop 2 (not started, needs both laptops)
+### Step 0.7: cable link with laptop 2 (done, 2 December 2026)
 
-To do on laptop 1 on integration day:
+Both laptops in the same place, joined by an Ethernet cable. Snapshot `pre-cable` of the soc VM taken first, VM powered off. Laptop 2's side is in `docs/phases/phase-0-laptop2.md`, step 0.7.
 
-| Action | Check |
+| Change on laptop 1 | Setting | Command or place |
+|---|---|---|
+| Host Ethernet card (Realtek PCIe GbE) | Link up at 1 Gbps; 10.10.10.1/24, no gateway, no DNS | `New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 10.10.10.1 -PrefixLength 24` (administrator PowerShell) |
+| Host adapter VMnet12 | Address removed, adapter disabled, so that 10.10.10.0/24 exists on one host adapter only | `Remove-NetIPAddress`, `Disable-NetAdapter` |
+| Windows firewall | Inbound rule "SOC lab - ping from SOC link": ICMPv4 echo request, Ethernet card only, from 10.10.10.0/24 only | `New-NetFirewallRule` (same rule as laptop 2) |
+| soc VM, Network Adapter 1 | VMnet12 to VMnet0 (bridged to the Realtek card, checked in the Virtual Network Editor); adapter 2 stays on NAT | VM settings, VM powered off |
+
+Nothing changed inside the VM: `ens33` keeps 10.10.10.10/24 and the route to 10.10.20.0/24.
+
+| Test | Result |
 |---|---|
-| Cable plugged into the Realtek card; host Ethernet card set to 10.10.10.1/24, no gateway; VMnet12 host adapter disabled | `Get-NetIPConfiguration` on Ethernet |
-| soc VM adapter 1 moved from VMnet12 to VMnet0 (bridged, Realtek) | Nothing changes inside the VM |
-| Pings | Host and soc VM reach 10.10.10.254 and 10.10.10.20; the soc VM reaches 10.10.20.20 through its route |
+| `Get-NetIPAddress` on 10.10.10.x | One line only: `Ethernet 10.10.10.1 24` |
+| Host to 10.10.10.20 | Replies, TTL 128, 4 to 6 ms |
+| SSH from the host to 10.10.10.10 | Works over VMnet0 |
+| soc VM: `ip -br addr`, `ip route` | `ens33 UP 10.10.10.10/24`; `10.10.20.0/24 via 10.10.10.254` |
+| soc VM to 10.10.10.1, 10.10.10.254, 10.10.10.20, 10.10.20.10 | Replies (10.10.20.10 through the firewall) |
+| Agents of the targets (10.10.20.10, 10.10.20.20) | Enrolled on the manager through the firewall (`docs/phases/phase-3-laptop1.md`, step 3.6) |
+
+Problem met: the first `Remove-NetIPAddress` answered "Accès refusé": PowerShell was not started as administrator. No change was made; the commands were run again from an administrator session.
+
+To return to solo mode: VMnet12 adapter enabled with 10.10.10.1/24, Ethernet card back to automatic, Network Adapter 1 of the soc VM back on VMnet12.
 
 ## 5. Problems met and how they were handled
 

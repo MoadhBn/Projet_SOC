@@ -1,0 +1,76 @@
+<!--
+  Local rules of the SOC lab (Wazuh manager 4.14.9, soc VM).
+  Installed as /var/ossec/etc/rules/local_rules.xml in the manager container.
+
+  Tuning of 2 December 2026 (docs/phases/phase-3-laptop1.md, step 3.6): alerts
+  proven to be noise on the lab machines are lowered to level 3. They stay in
+  Wazuh (alerts index, dashboard) but no longer reach Shuffle, which only
+  receives level 7 or more and rule 86601. Each rule below names its evidence.
+  The threshold itself is not raised: rules 31103 (web attack, UC-03) and 550
+  (file integrity, UC-07) are level 7 and must still be sent.
+-->
+<group name="local,soc_lab_tuning,">
+
+  <!--
+    Security Configuration Assessment (CIS benchmark of the Windows target):
+    configuration audit results, not attacks, and not a use case. Evidence:
+    312 alerts 19007 and 2 alerts 19005 from target-win at its enrolment.
+    All SCA rules of level 7 or more in the 4.14.9 ruleset are covered.
+  -->
+  <rule id="100010" level="3">
+    <if_sid>19004, 19005, 19007, 19011, 19014</if_sid>
+    <description>Lab tuning: SCA configuration assessment result, kept in Wazuh, not sent to the SOAR.</description>
+    <group>sca,</group>
+  </rule>
+
+  <!--
+    Rootcheck generic trojan signatures on system binaries of the Linux target
+    (Ubuntu 26.04): 80 alerts 510 "Trojaned version of file '/usr/bin/ls'",
+    'env', 'date', 'chmod'... at enrolment, matched by generic patterns such as
+    'bash|^/bin/sh'. File changes of UC-07 are detected by syscheck (rule 550),
+    which is not affected.
+  -->
+  <rule id="100011" level="3">
+    <if_sid>510</if_sid>
+    <match>Trojaned version of file '/usr/bin/</match>
+    <description>Lab tuning: rootcheck generic trojan signature on a system binary (known false positive), not sent to the SOAR.</description>
+    <group>rootcheck,</group>
+  </rule>
+
+  <!--
+    PowerShell writes __PSScriptPolicyTest_<random>.ps1 in a Temp folder each
+    time it starts, to test the execution policy. Evidence: every sampled
+    92201 alert (17 at enrolment, more at each PowerShell start).
+    The encoded-command detection of UC-02 (rule 92057, process creation) is
+    a different rule and is not affected.
+  -->
+  <rule id="100012" level="3">
+    <if_sid>92201, 92213</if_sid>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)[\\/]Temp[\\/]+__PSScriptPolicyTest_[a-z0-9]+\.[a-z0-9]+\.ps1$</field>
+    <description>Lab tuning: execution-policy test file written by PowerShell itself, not sent to the SOAR.</description>
+    <group>sysmon,</group>
+  </rule>
+
+  <!--
+    .NET usage log written by PowerShell (CLR_v4.0 or CLR_v4.0_32
+    \UsageLogs\powershell.exe.log). Evidence: both 92204 alerts.
+  -->
+  <rule id="100013" level="3">
+    <if_sid>92204</if_sid>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)[\\/]CLR_v4\.0(_32)?[\\/]+UsageLogs[\\/]+powershell\.exe\.log$</field>
+    <description>Lab tuning: .NET usage log of PowerShell, not sent to the SOAR.</description>
+    <group>sysmon,</group>
+  </rule>
+
+  <!--
+    Windows Disk Cleanup (C:\Windows\system32\cleanmgr.exe) unpacks files in
+    temporary folders. Evidence: 26 of the 30 alerts 92213 had this image.
+  -->
+  <rule id="100014" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^c:[\\/]+windows[\\/]+system32[\\/]+cleanmgr\.exe$</field>
+    <description>Lab tuning: file unpacked by Windows Disk Cleanup, not sent to the SOAR.</description>
+    <group>sysmon,</group>
+  </rule>
+
+</group>
