@@ -19,6 +19,7 @@ import secrets
 import uuid
 from collections import OrderedDict
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from threading import Lock
 from typing import Literal
 
@@ -26,6 +27,7 @@ from fastapi import FastAPI, HTTPException, Security
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
+from app import anomaly, indexer
 from app.alert import AnalyzeRequest, TrimmedAlert, trim
 from app.explain import ExplainResult, explain
 from app.grouping import GroupInfo, Grouper
@@ -59,10 +61,22 @@ def flag(value: bool) -> Flag:
 def anomaly_for(alert: TrimmedAlert) -> float:
     """Anomaly score (0 to 1) of the agent concerned.
 
-    Needs the agent's recent events from the Wazuh indexer, which is not read yet:
-    until then the component is 0, as for an agent without a trained model.
+    Scores the agent's events of the last WINDOW_MINUTES before the alert, read
+    from the Wazuh indexer. 0 without a trained model for the agent (the indexer
+    is then not queried), without indexer access, or on any error.
     """
-    return 0.0
+    try:
+        if alert.agent_id is None or anomaly.load(alert.agent_id) is None:
+            return 0.0
+        end = anomaly.parse_timestamp(alert.timestamp) if alert.timestamp else datetime.now(timezone.utc)
+        start = end - timedelta(minutes=anomaly.WINDOW_MINUTES)
+        # One millisecond past the alert, so that the alert's own event is counted.
+        result = indexer.search_events(alert.agent_id, start, end + timedelta(milliseconds=1))
+        if result is None:
+            return 0.0
+        return anomaly.anomaly_score(alert.agent_id, result.events, start)
+    except Exception:
+        return 0.0
 
 
 # --- Stored analyses -------------------------------------------------------

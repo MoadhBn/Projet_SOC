@@ -2,7 +2,7 @@
 
 FastAPI service running on the laptop 2 host: the single entry point of the AI engine (score, anomaly detection, explanation by the local language model).
 
-Current state: the two calls agreed with laptop 1 (`docs/integration-laptop1-laptop2.md`) are implemented. The anomaly component is 0 until the API reads recent events from the Wazuh indexer.
+Current state: the two calls agreed with laptop 1 (`docs/integration-laptop1-laptop2.md`) are implemented. The anomaly component reads the agent's last 10 minutes of events from the Wazuh indexer (`app/indexer.py`); it stays 0 until a model is trained for the agent and the indexer access is configured.
 
 ## Calls
 
@@ -46,6 +46,22 @@ Shuffle will post `{"alert": $exec.all_fields, "misp_attributes": $misp_lookup.b
 | Variable | Default |
 |---|---|
 | `SOC_MODELS_PATH` | `ai-engine/models` |
+
+Training from a recorded period of normal activity (one query per agent and per 10-minute window; empty windows left out; `--dry-run` reports without training):
+
+```powershell
+.venv\Scripts\python -m app.train --env-file .env --agents 001 002 --start 2026-12-03T20:00Z --end 2026-12-04T04:00Z --dry-run
+```
+
+For an alert, `/analyze` reads the agent's events of the 10 minutes before the alert from the Wazuh indexer (`POST /<index>/_search`, read-only user, certificate checked with Wazuh's root certificate, 3 s timeout, at most 10,000 events, only the fields the features use) and scores them. Without a model for the agent the indexer is not queried. Any failure gives 0.
+
+| Variable | Default |
+|---|---|
+| `SOC_INDEXER_URL` | none (for example `https://wazuh.indexer:9200`) |
+| `SOC_INDEXER_USER`, `SOC_INDEXER_PASSWORD` | none (read-only user from laptop 1) |
+| `SOC_INDEXER_CA` | none (path of Wazuh's `root-ca.pem`) |
+| `SOC_INDEXER_INDEX` | `wazuh-archives-4.x-*` |
+| `SOC_INDEXER_TIMEOUT` | `3` (seconds) |
 
 ## Score
 

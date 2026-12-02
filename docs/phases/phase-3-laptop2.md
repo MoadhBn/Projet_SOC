@@ -518,3 +518,67 @@ Not verified: the Sysmon event 3 and 22 field names (`sourceIp`, `destinationIp`
 | Check | Result |
 |---|---|
 | `.venv\Scripts\python -m pytest` | 92 passed, 5 model tests deselected (new: web fixture without MISP, T-05 fixture, DNS query untrusted, log fields before Sysmon fields, T-05 through `/analyze`) |
+
+## 13. Step A.7a: reading the Wazuh indexer for the anomaly score
+
+Done on 2 December 2026, laptop 2 alone: code and tests. The live test needs laptop 1's read-only indexer user and the archives (`phase-3-laptop1.md`, step 3.5).
+
+Sources: Wazuh index template at v4.14.9 (`extensions/elasticsearch/7.x/wazuh-template.json`: index patterns `wazuh-alerts-4.x-*` and `wazuh-archives-4.x-*`, `timestamp` of type `date` with format `date_optional_time||epoch_millis`, `agent.id`, `rule.groups`, `location` and `data.srcip` of type `keyword`); Wazuh indexer API use cases (`POST /<index>/_search`, basic authentication, port 9200; the examples skip the certificate check with `-k`, which we do not do); OpenSearch search API (`size`, `_source`, `track_total_hits`, `hits.total` with `value` and `relation`). Not confirmed in the template part read: the mapping of `data.src_ip` and `data.win.system.eventID` (not used in the query, only returned).
+
+### Design (`ai-engine/app/indexer.py`, `anomaly_for` in `app/main.py`)
+
+| Item | Setting | Reason |
+|---|---|---|
+| Window scored | The agent's events from 10 minutes before the alert's timestamp to the alert (included) | A sliding window of the training length: the aligned window containing the alert is only partly filled when the alert arrives, and a near-empty window looks unusual (quiet night window scored 0.36 in step 8) |
+| Query | `POST <url>/<index>/_search`: filter `term agent.id` and `range timestamp` (`gte` start, `lt` end), `size` 10,000, `track_total_hits`, `_source` limited to the 7 fields the features read, sorted by `timestamp` | Smallest answer; filters only, no scoring |
+| Index | `wazuh-archives-4.x-*` by default (`SOC_INDEXER_INDEX`) | Every event, as agreed; the alerts index can be set if archives are off |
+| Order of work | No model for the agent: no query at all | No latency added to `/analyze` before training |
+| TLS | Certificate checked with `ssl.create_default_context(cafile=SOC_INDEXER_CA)`; never disabled | Interface file, section 3 |
+| Limits | 3 s timeout (`/analyze` must answer within Shuffle's 10 s); more than 10,000 events flagged as truncated (the counts are then a lower bound, already far above normal) | |
+| Configuration | `SOC_INDEXER_URL`, `SOC_INDEXER_USER`, `SOC_INDEXER_PASSWORD`, `SOC_INDEXER_CA` in `ai-engine/.env` (template in `.env.example`); the CA file can sit in `ai-engine/secrets/`, ignored by git | No secret in the repository |
+| Failure | Not configured, unreachable, refused, bad answer, invalid agent identifier: no events, anomaly 0 | A missing component never adds points |
+
+Point for laptop 1: the indexer certificate was issued for the name `wazuh.indexer` (interface file, section 6). If it does not also hold the address 10.10.10.10, laptop 2 connects to `https://wazuh.indexer:9200` with a hosts-file entry `10.10.10.10 wazuh.indexer`; to settle when the user is given.
+
+### Verification
+
+Tests in `ai-engine/tests/test_indexer.py` (16, indexer replaced by `httpx.MockTransport`): request URL, basic authentication, one agent and one window, field list, size; events returned; truncation flagged; HTTP 401, non-JSON answer, unexpected answer, unreachable indexer give None; nothing sent when not configured or for an invalid agent identifier (`abc`, `002 OR 1=1`); configuration from the environment; `anomaly_for` asks for the 10 minutes before the real 92057 alert and returns the model's score of those events; no model, no query; indexer failure gives 0.
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` | 108 passed, 5 model tests deselected |
+
+Still to do: training from the indexer (step A.7b: read the recorded normal period window by window, train one model per agent), and the live test with the read-only user.
+
+## 14. Step A.7b: training command
+
+Done on 2 December 2026, laptop 2 alone: code and tests. The real training waits for the recording of normal activity (archives on, link up, 5 to 8 hours).
+
+`ai-engine/app/train.py`, run from `ai-engine\`:
+
+```
+.venv\Scripts\python -m app.train --env-file .env --agents 001 002 --start 2026-12-03T20:00Z --end 2026-12-04T04:00Z --dry-run
+```
+
+| Item | Setting | Reason |
+|---|---|---|
+| Reading | One indexer query per agent and per aligned 10-minute window of the period (`app/indexer.py`) | Each query stays far below the 10,000-event limit; no paging needed |
+| Empty windows | Left out and counted | During a recording, a window without any event means the agent or the link was down, not that silence is normal (laptop 1's remark: one gap must not stop the training) |
+| Windows over 10,000 events | Left out and counted | Their counts are only a lower bound |
+| Indexer not answering | Training stopped with the window concerned | A model trained on a period with holes would be silently wrong |
+| Period | End after start, at most 7 days (archive retention) | Interface file, section 3 |
+| Report | Per agent: windows read, used, empty, cut, events; minimum, median and maximum of each count feature; after training, median and maximum score of the training windows | Lets the team see the recorded activity and the model's baseline before calibration |
+| `--dry-run` | Reads and reports, trains nothing | Check the recording first |
+| `--env-file .env` | Loads the indexer settings from `ai-engine/.env`, like Uvicorn for the API | python-dotenv 1.2.4, already installed as a dependency of chromadb, now pinned in `requirements.txt` because our code imports it |
+| Fewer than 30 usable windows | Agent not trained, reported, exit code 1 | `MIN_TRAINING_WINDOWS` of step 8 |
+
+### Verification
+
+Tests in `ai-engine/tests/test_train.py` (12, indexer replaced by a fake search): whole aligned windows only; 8 hours give 48 windows and 48 queries; empty and cut windows left out and counted; indexer failure stops the training; model written and loadable, report lines; dry run writes nothing; 2 hours (12 windows) refused; end before start and 8 days refused; command line; invalid agent identifier (`../x`) refused; missing indexer settings reported (exit code 2).
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` | 120 passed, 5 model tests deselected |
+| `.venv\Scripts\python -m app.train --help` | Usage shown with `--agents`, `--start`, `--end`, `--dry-run`, `--env-file` |
+
+Still to do for the anomaly model: the read-only indexer user and the archives on laptop 1 (step 3.5), the recording of normal activity, a dry run, the training, then the unusual-activity test (T-06) that decides whether fallback B of step 8 is needed.
