@@ -436,6 +436,33 @@ Tests in `ai-engine/tests/test_api.py` (19 tests, model and knowledge base repla
 
 ### Problem found: Gemma 3 4B no longer loads with the lab running
 
-Ollama 0.40.15 answers HTTP 500 to a direct call (`/api/chat`, short prompt), reproducibly, with the four lab VMs running: `cudaMalloc failed: out of memory ... failed to allocate CUDA0 buffer of size 851227776`, then `error stopping failed process: TerminateProcess: Access is denied`. From `server.log`: the card reports 3,303 of 4,095 MiB free, Ollama plans 14 of 35 layers on the card (1,444 MiB, 1,858 MiB left), then the 811.79 MiB allocation fails; the retry with the vision projector on the processor does not happen. At the time: no process holding video memory (`nvidia-smi`, Windows GPU counters at 0), host RAM 2.9 to 3.6 GB free of 15.7, commit 29.4 of 33.8 GB. In step A.2, without the lab VMs, the same model loaded (2,467 MiB on the card, 54 % CPU / 46 % GPU). Cause not established yet; this is the first test of the AI with the whole lab running, which the interface file asked to measure before the joint session.
+Ollama 0.40.15 answers HTTP 500 to a direct call (`/api/chat`, short prompt), reproducibly, with the four lab VMs running: `cudaMalloc failed: out of memory ... failed to allocate CUDA0 buffer of size 851227776`, then `error stopping failed process: TerminateProcess: Access is denied`. From `server.log`: the card reports 3,303 of 4,095 MiB free, Ollama plans 14 of 35 layers on the card (1,444 MiB, 1,858 MiB left), then the 811.79 MiB allocation fails; the retry with the vision projector on the processor does not happen. At the time: no process holding video memory (`nvidia-smi`, Windows GPU counters at 0), host RAM 2.9 to 3.6 GB free of 15.7, commit 29.4 of 33.8 GB. In step A.2, without the lab VMs, the same model loaded (2,467 MiB on the card, 54 % CPU / 46 % GPU). This is the first test of the AI with the whole lab running, which the interface file asked to measure before the joint session.
 
-Still to do in this step: the cause of the loading failure, the Windows firewall rule (port 8000 from 10.10.10.10 only) and the API on `0.0.0.0`, the call from the soc VM.
+Ollama restarted (both processes stopped, `ollama app.exe` started again, version 0.40.15), four VMs still running, host RAM 1.8 GB free before the call. The retry now takes place and shows the cause:
+
+| Attempt | Where the 811.79 MiB buffer goes | Result |
+|---|---|---|
+| 1 | Graphics card (after 14 layers, 1,444 MiB) | `cudaMalloc failed: out of memory` |
+| 2, "projector CPU offload" | Host memory (2,388 MiB free reported; 12 layers on the card, 1,132 MiB, the other 23 layers in host memory) | `failed to allocate CPU buffer of size 851226048` |
+
+The 811.79 MiB buffer is Gemma 3's **vision projector** (the image encoder of this multimodal model), which the SOC never uses. With the lab VMs running, neither the card (after the layers) nor the host memory has room for it. Cause: **host memory** taken by the four VMs (9 GB configured) and the host's applications; Gemma 3 4B needs about 3.5 GB in all (step 3). Not a fault of the API.
+
+### After freeing host memory
+
+Other host applications closed, four VMs still running. Commands run on the host by Moadh; the API test uses `ai-engine/scripts/live_check.ps1` (API on 127.0.0.1, throwaway key never written to disk, the two real alerts to `/analyze` then `/explain`).
+
+| Check | Result |
+|---|---|
+| Free host RAM before loading | 2.65 GB (2,783,012 KB) |
+| Direct call, `gemma3:4b`, "Bonjour" | Answered ("Bonjour ! Comment allez-vous aujourd'hui ?"); 15.7 s, of which 14.7 s loading |
+| `ollama ps` | `gemma3:4b`, 3.5 GB, 54 %/46 % CPU/GPU, context 4096: same placement as step A.2 |
+| Free host RAM with the model loaded | **0.8 GB** |
+| PowerShell 92057 | `/analyze` 0.03 s, base 40.0, high, `respond_before_llm` "true"; `/explain` 17.3 s, malicious, final 50.0, high, `respond` "true" |
+| Suricata 86601 | `/analyze` under 0.01 s, base 10.0, low; `/explain` 19.3 s, suspicious, final 15.0, low, `respond` "false" |
+
+- The whole chain works with the lab running, and both explanations stay well under Shuffle's 90 s timeout.
+- The memory margin is thin: 0.8 GB free on the host with the four VMs and the model loaded. A host application opened during a scenario can make the model fail again; the API then answers without a label, as designed, but the explanation is lost. Rule kept for the scenarios: no other application on the laptop 2 host. To compare with Llama 3.2 3B (no image module, about 2.9 GB) in the model comparison.
+- Explanation quality on these real alerts, same weak points as before: the PowerShell justification calls the parent process and the user name "suspect" without a reason and quotes the encoded string (rule 8 asks not to copy untrusted text); the Suricata summary keeps "Un alert" (gender error) but now names T1046 from the reference passage and the right addresses and port.
+- Display only: Windows PowerShell 5.1 decoded the answers as Latin-1 (accents shown as "Ã©"). The JSON sent by the API is UTF-8, as JSON requires; the script now decodes the bytes as UTF-8. Shuffle reads JSON as UTF-8.
+
+Still to do in this step: the Windows firewall rule (port 8000 from 10.10.10.10 only), the API on `0.0.0.0` with the real key in `ai-engine/.env`, the call from the soc VM.

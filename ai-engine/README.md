@@ -75,3 +75,9 @@ copy .env.example .env
 Set a real key in `.env` first (see the file). `--env-file` uses python-dotenv, already installed as a dependency of chromadb. For Shuffle, the API listens on `--host 0.0.0.0`, only once the Windows firewall rule limiting port 8000 to 10.10.10.10 is in place.
 
 Then `http://localhost:8000/docs` shows the interactive documentation.
+
+Live check with the real model (starts the API on 127.0.0.1 with a throwaway key, sends two real alerts, stops the API):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\live_check.ps1 -Model gemma3:4b
+```

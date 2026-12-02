@@ -46,7 +46,7 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 | 0 | VMs, zones, firewall, cable link | **done**; cable link (step 0.7) done at the joint session of 2 December | **done**; cable link (step 0.7) done on 2 December | |
 | 1 | Detection base | **done** on its side: Wazuh 4.14.9 running, three agents active since 2 December | **done** (2 December): three agents enrolled; UC-04 (port scan, 86601), UC-01 (SSH brute force, 5712) and UC-02 (encoded PowerShell, 92057) detected with their ATT&CK technique; French summary written | Séance 4 |
 | 2 | MISP, Shuffle, DFIR-IRIS, first playbook | **done** on its side: Shuffle 2.3.0, DFIR-IRIS 2.4.29 and MISP 2.5.52 running; Wazuh alerts of the use cases are looked up in MISP and become IRIS alerts automatically; playbook in `shuffle/`. Tests with real attacks need the joint session | nothing to do yet | |
-| 3 | AI engine | **started** (Shuffle side): branch conditions tested, MISP lookup on source, destination and domain, restart of services checked; interface with the API proposed in `docs/integration-laptop1-laptop2.md` | **in progress**: models compared, API skeleton with the score formula, input format from Shuffle defined, explanation by Gemma 3 4B with a fixed JSON answer, prompt-injection tests, RAG knowledge base in ChromaDB, Isolation Forest code (training waits for real activity); `/analyze` and `/explain` with grouping and API key (2 December, tested; Gemma 3 4B fails to load with the four lab VMs running, under investigation) | |
+| 3 | AI engine | **started** (Shuffle side): branch conditions tested, MISP lookup on source, destination and domain, restart of services checked; interface with the API proposed in `docs/integration-laptop1-laptop2.md` | **in progress**: models compared, API skeleton with the score formula, input format from Shuffle defined, explanation by Gemma 3 4B with a fixed JSON answer, prompt-injection tests, RAG knowledge base in ChromaDB, Isolation Forest code (training waits for real activity); `/analyze` and `/explain` with grouping and API key (2 December, tested live with the real alerts: `/analyze` in milliseconds, `/explain` 17 to 19 s on Gemma 3 4B with the four lab VMs running, once other host applications are closed; 0.8 GB of host RAM left) | |
 | 4 | Response, cancel link, unblock, dashboards | not started | not started | |
 | 5 | Six scenarios, measurements, report | not started | not started | Report 3 days before séance 7 |
 
@@ -159,7 +159,7 @@ Details in `docs/phases/phase-3-laptop1.md`.
 - New firewall backup to take (the scrubbed copy in the repository predates Suricata and the agent plugin).
 - OPNsense snapshot not confirmed; the other three VMs have one ("Snapshot 1", to rename `phase0-baseline`).
 - Sound cards still present on the Windows, Linux and Kali VMs (cosmetic).
-- Host memory is tight: 0.9 GB free with the four VMs and usual applications; Gemma 3 4B uses part of system memory too. Measure again in phase 3.
+- Host memory is tight: measured on 2 December with the four VMs and Gemma 3 4B loaded, 0.8 GB free once every other host application is closed; with other applications open the model could not load (`phase-3-laptop2.md`, section 11). Nothing else runs on the laptop 2 host during scenarios.
 
 ## 6. Repository layout
 
