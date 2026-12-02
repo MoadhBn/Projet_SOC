@@ -76,7 +76,24 @@ Before the session (proposed by laptop 2):
 | Laptop 2 | `/analyze`, `/explain`, grouping and the API key; Windows firewall rule; memory measured with the four lab VMs, Ollama with Gemma 3 4B and the API running together (never tested yet) |
 | Laptop 1 | MISP indicators redesigned; read-only indexer user; archives and retention configured but switched off until the recording |
 
-## 6. Who changes what
+## 6. Confirmation by laptop 1 (2 December 2026)
+
+Every laptop 2 detail above is confirmed by laptop 1. Four amendments were agreed in person on 2 December; laptop 2 marks them "agreed" here when they are in the code:
+
+| Amendment | Replaces | Reason |
+|---|---|---|
+| `/analyze` returns an `analysis_id`; `/explain` receives it and only adds the label points to the stored base score, without computing trimming, MISP or anomaly again | `/explain` "with the same body" | The anomaly window moves in the 15 to 30 s between the calls: a recomputed base could differ from the one that triggered the response; the final score must always equal base plus label (BF-14) |
+| The API listens on `0.0.0.0:8000`; the Windows firewall rule allows only 10.10.10.10 on that port | Listening on `10.10.10.20:8000` | 10.10.10.20 exists only while the Ethernet card is up; bound to it, the API would not start otherwise. Same protection through the firewall |
+| Shuffle calls `/analyze` for every alert, also inside an existing group, and starts the response whenever `respond_before_llm` is `"true"` (blocking is idempotent); only `/explain` is limited to new groups | Implicit: nothing done for alerts of an existing group | A group opened at medium level must still get a response if a later alert of it is high |
+| T-05 and UC-08 detection: custom Wazuh rule with a CDB list (C2 address and `malicious.test.lab`) on Sysmon network connections (event 3) and DNS queries (event 22), done by laptop 1 | Nothing: no default rule alerts on these events | Without a Wazuh alert nothing reaches Shuffle, whatever MISP holds |
+
+Laptop 1 notes on its own tasks:
+
+- Port 9200 limited to 10.10.10.20: Docker's published ports bypass `ufw`; the filter goes in iptables' `DOCKER-USER` chain on the soc VM, made persistent.
+- `root-ca.pem`: the indexer certificate was generated for the name `wazuh.indexer`; laptop 1 checks whether it also holds the address 10.10.10.10 before the session and tells laptop 2 which name to use.
+- Normal activity: 5 hours is exactly the 30-window minimum of `app/anomaly.py`; laptop 1 suggests 8 hours or a night, with real activity (SSH logins, DVWA browsing, ordinary Windows use), so that one gap does not stop the training.
+
+## 7. Who changes what
 
 | Files | Owner |
 |---|---|

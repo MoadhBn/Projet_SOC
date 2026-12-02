@@ -15,9 +15,10 @@ On laptop 1, phase 3 connects the Shuffle playbook to the analysis API of laptop
 | 3.0 | Shuffle branch conditions tested on a separate workflow | done |
 | 3.1 | MISP lookup on source, destination and DNS domain | done |
 | 3.2 | Services restart by themselves (BNF-06) | done (checked, nothing to change) |
-| 3.3 | Interface with the analysis API agreed with laptop 2 | proposed |
-| 3.4 | MISP test indicators redesigned | waiting for the agreement (3.3) |
-| 3.5 | Wazuh archives and read-only indexer access for the anomaly model | waiting for the agreement (3.3) |
+| 3.3 | Interface with the analysis API agreed with laptop 2 | agreed on 2 December (four amendments, section 6 of the interface file) |
+| 3.4 | MISP test indicators redesigned | agreed, to do |
+| 3.5 | Wazuh archives and read-only indexer access for the anomaly model, port 9200 limited to 10.10.10.20 | agreed, to do |
+| 3.5b | Wazuh custom rule and CDB list for T-05 and UC-08 (Sysmon events 3 and 22) | agreed, to do |
 | 3.6 | Joint session: real alerts given to laptop 2, normal activity recorded | waiting for the joint session |
 | 3.7 | Playbook v2: call of the API, branches by level, IRIS cases | waiting for `/analyze` on laptop 2 |
 | 3.8 | Grouping of repeated alerts (BF-04) | owner to agree (3.3) |
