@@ -1,7 +1,5 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from app.main import app
 from app.scoring import (
     Level,
     LlmLabel,
@@ -10,9 +8,8 @@ from app.scoring import (
     level_for,
     respond,
     respond_before_llm,
+    with_label,
 )
-
-client = TestClient(app)
 
 
 def test_maximum_score_is_100():
@@ -64,19 +61,10 @@ def test_rule_level_out_of_range_is_rejected(rule_level):
         compute_score(rule_level, False, 0.0)
 
 
-def test_api_returns_score_detail():
-    response = client.post(
-        "/score",
-        json={"rule_level": 15, "misp_match": True, "anomaly_score": 1.0, "llm_label": "malicious"},
-    )
-    assert response.status_code == 200
-    body = response.json()
-    assert body["final_score"] == 100
-    assert body["level"] == "high"
-    assert body["respond"] is True
-    assert body["respond_before_llm"] is True
-
-
-def test_api_rejects_invalid_input():
-    response = client.post("/score", json={"rule_level": 20, "misp_match": False, "anomaly_score": 0.5})
-    assert response.status_code == 422
+@pytest.mark.parametrize("label", [None, LlmLabel.BENIGN, LlmLabel.SUSPICIOUS, LlmLabel.MALICIOUS])
+def test_with_label_keeps_the_base_and_only_adds(label):
+    base = compute_score(10, True, 0.4)
+    labelled = with_label(base, label)
+    assert labelled.base == base.base
+    assert labelled.total >= base.total
+    assert labelled.total == pytest.approx(compute_score(10, True, 0.4, label).total)

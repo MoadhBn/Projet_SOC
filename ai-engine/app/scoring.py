@@ -3,7 +3,7 @@
 The score is computed by a fixed formula (brief, section 7). The language model
 never computes it: its label can only add points, never remove them.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 # Wazuh rule levels go from 0 to 15.
@@ -94,6 +94,12 @@ def compute_score(
         anomaly=weights.anomaly * anomaly_score,
         llm=llm_points,
     )
+
+
+def with_label(detail: ScoreDetail, llm_label: LlmLabel | None, weights: Weights = Weights()) -> ScoreDetail:
+    """The same base score with the label's points added (nothing else recomputed)."""
+    points = 0.0 if llm_label is None else weights.llm * LLM_LABEL_SHARE[llm_label]
+    return replace(detail, llm=points)
 
 
 def level_for(score: float, thresholds: Thresholds = Thresholds()) -> Level:

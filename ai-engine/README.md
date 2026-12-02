@@ -2,7 +2,20 @@
 
 FastAPI service running on the laptop 2 host: the single entry point of the AI engine (score, anomaly detection, explanation by the local language model).
 
-Current state: phase 3 skeleton. The score formula is implemented (the anomaly score and the language model label are given by the caller), and so is the input format (`app/alert.py`).
+Current state: the two calls agreed with laptop 1 (`docs/integration-laptop1-laptop2.md`) are implemented. The anomaly component is 0 until the API reads recent events from the Wazuh indexer.
+
+## Calls
+
+| Call | Key | Body | Answer |
+|---|---|---|---|
+| `GET /health` | no | | `{"status": "ok"}` |
+| `POST /analyze` | `X-API-Key` | `{"alert": ..., "misp_attributes": ...}` | `analysis_id`, `group_key`, `new_group`, `group_count`, `score` (detail), `level` (base level), `respond_before_llm`. No language model: answers in milliseconds |
+| `POST /explain` | `X-API-Key` | `{"analysis_id": "..."}` | `label`, `summary`, `justification`, `error`, `score` (stored base plus label points), `level` (final level), `respond` |
+
+- Flags (`new_group`, `respond_before_llm`, `respond`) are the strings `"true"` and `"false"`, for Shuffle's `equals`.
+- Grouping (BF-04): same rule and same source address (the agent when there is none), open while alerts arrive less than 10 minutes apart; kept in memory (`app/grouping.py`).
+- `/explain` never recomputes the base score; it is called once per new group, and a retry returns the stored explanation. An unknown `analysis_id` (for example after a restart of the API) gives 404.
+- The key is compared with `SOC_API_KEY`; without it every call except `/health` is refused (503).
 
 ## Input format
 
@@ -55,13 +68,10 @@ python -m venv .venv
 .venv\Scripts\python -m app.knowledge
 .venv\Scripts\python -m pytest
 .venv\Scripts\python -m pytest -m ollama -s
-.venv\Scripts\python -m uvicorn app.main:app --port 8000
+copy .env.example .env
+.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --env-file .env
 ```
+
+Set a real key in `.env` first (see the file). `--env-file` uses python-dotenv, already installed as a dependency of chromadb. For Shuffle, the API listens on `--host 0.0.0.0`, only once the Windows firewall rule limiting port 8000 to 10.10.10.10 is in place.
 
 Then `http://localhost:8000/docs` shows the interactive documentation.
-
-Example:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/score -ContentType "application/json" -Body '{"rule_level": 10, "misp_match": false, "anomaly_score": 0.2, "llm_label": "malicious"}'
-```

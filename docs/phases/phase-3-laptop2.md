@@ -402,3 +402,40 @@ The hand-written fixture `ai-engine/tests/fixtures/suricata_scan_86601.json` was
 Second real alert, the same day: rule 92057, encoded PowerShell on `target-win` (UC-02, `phase-1-laptop2.md` step 1.6). It confirms the Sysmon field names of step A.1 (`data.win.eventdata.commandLine`, `image`, `parentImage`, `user`). One finding: Wazuh keeps Windows event data escaped, so the values arrive with doubled backslashes (`C:\\Windows\\...`) and the program path quoted as `\"...\"`. Trimming is unaffected; the model sees the escaped text. `ai-engine/tests/fixtures/powershell_encoded_92057.json` was replaced by this alert (Windows account name replaced by `labuser`); 66 passed, 5 model tests deselected. The injection test `powershell_comment` still writes its own command line into the fixture: to align on the escaped form when the tests are rerun in the model comparison.
 
 The SSH brute force (rule 5712) was also seen at the session, but its alert was not exported yet: the sshd field names (`data.srcip`, `data.srcuser`) remain to confirm.
+
+## 11. Step A.6: the two calls agreed with laptop 1
+
+Started on 2 December 2026, laptop 2. Builds the interface of `docs/integration-laptop1-laptop2.md` (sections 1, 4 and 6) in `ai-engine/app/main.py` and `app/grouping.py`. Sources checked in the pinned packages themselves: FastAPI 0.143.3 `fastapi/security/api_key.py` (`APIKeyHeader`, answer 401 when the key is missing), Uvicorn 0.54.0 `uvicorn/config.py` (`--env-file` loads the file with python-dotenv).
+
+### Design
+
+| Item | Setting | Reason |
+|---|---|---|
+| `POST /analyze` | Trimming, base score (severity, MISP, anomaly), grouping, `analysis_id` (random, 32 hex characters); no model call | Fast call: the response to a high base score never waits for the model (BNF-01) |
+| `POST /explain` | Body `{"analysis_id": ...}`; reads the stored analysis, asks the model (with the RAG passages), adds the label's points to the **stored** base score | Amendment of section 6: final score = base that triggered the response + label (BF-14) |
+| Retry of `/explain` | The first explanation is kept and returned again; one model call per analysis | Shuffle may retry after its 90 s timeout; the model is the slow part |
+| Stored analyses | In memory, the 1,000 most recent; unknown `analysis_id` gives 404 | Lightest; `/explain` follows `/analyze` within seconds |
+| Grouping | Key `rule|source address` (`rule|agent-<id>` without source), group open while alerts arrive less than 10 minutes apart, arrival time at the API, in memory | Section 4; arrival time so that a wrongly dated alert cannot reopen an old group |
+| Flags | `new_group`, `respond_before_llm`, `respond` as the strings `"true"` and `"false"`; `level` always present | Shuffle branches with `equals` (`phase-3-laptop1.md`, step 3.0) |
+| Key | `X-API-Key` compared in constant time with `SOC_API_KEY`, read from `ai-engine/.env` (ignored; `ai-engine/.env.example` committed); no key configured: every protected call refused (503); `/health` without key | Section 1; fail closed |
+| Anomaly component | 0 for now | Needs the agent's recent events from the indexer (read-only user, archives): next step, with laptop 1 |
+| `/score` | Removed (skeleton of step 2, replaced by `/analyze`) | One entry point per use |
+| New library | None: python-dotenv 1.2.4 is already installed as a dependency of chromadb (through pydantic-settings) | Lightest |
+
+### Verification
+
+Tests in `ai-engine/tests/test_api.py` (19 tests, model and knowledge base replaced by fakes): `/health` without key; missing or wrong key refused (401); no key configured (503); base score and string flags for SSH 5712 (58.33, high, `respond_before_llm` "true", model not called); Suricata 86601 low; invalid level refused (422); grouping (same rule and source joins, 10 quiet minutes close a group, a group stays open while alerts keep coming, other source or rule opens another group, agent key without source); `/explain` adds the label to the stored base; "malicious" raises SSH without MISP from medium (33.33) to high (43.33); one model call on retry; unknown id 404; model failure leaves the base unchanged; **injected PowerShell alert with a base of 40: `respond_before_llm` "true" before the model answers, label "benign" adds 0, final level high, `respond` "true"** (the end-to-end test planned in step A.3); store bound. In `test_scoring.py`: `with_label` keeps the base and only adds (4 tests).
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` | 87 passed, 5 model tests deselected |
+| Live, API on 127.0.0.1 with a throwaway key, real alerts of the joint session | `/health` 200; `/analyze` without key 401 |
+| `/analyze`, PowerShell 92057 | 0.02 s; base 40.0 (severity 40), level high, `respond_before_llm` "true", group `92057|agent-002`; same alert again: `new_group` "false", `group_count` 2 |
+| `/analyze`, Suricata 86601 | under 0.01 s; base 10.0, level low, group `86601|10.10.30.10` |
+| `/explain` | **No explanation**: `error` "ollama unreachable: HTTPStatusError" after 23 to 33 s; label absent, final score equal to the base, `respond` unchanged, as designed |
+
+### Problem found: Gemma 3 4B no longer loads with the lab running
+
+Ollama 0.40.15 answers HTTP 500 to a direct call (`/api/chat`, short prompt), reproducibly, with the four lab VMs running: `cudaMalloc failed: out of memory ... failed to allocate CUDA0 buffer of size 851227776`, then `error stopping failed process: TerminateProcess: Access is denied`. From `server.log`: the card reports 3,303 of 4,095 MiB free, Ollama plans 14 of 35 layers on the card (1,444 MiB, 1,858 MiB left), then the 811.79 MiB allocation fails; the retry with the vision projector on the processor does not happen. At the time: no process holding video memory (`nvidia-smi`, Windows GPU counters at 0), host RAM 2.9 to 3.6 GB free of 15.7, commit 29.4 of 33.8 GB. In step A.2, without the lab VMs, the same model loaded (2,467 MiB on the card, 54 % CPU / 46 % GPU). Cause not established yet; this is the first test of the AI with the whole lab running, which the interface file asked to measure before the joint session.
+
+Still to do in this step: the cause of the loading failure, the Windows firewall rule (port 8000 from 10.10.10.10 only) and the API on `0.0.0.0`, the call from the soc VM.
