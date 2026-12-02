@@ -1,6 +1,6 @@
 # Phase 1: detection base (laptop 2)
 
-Status: laptop 2 side done on 16 October 2026 (steps 1.1 to 1.5b); enrolment of the three agents (step 1.5) done on 2 December 2026 at the joint session. First use cases (step 1.6): UC-04 and UC-01 done on 2 December 2026; UC-02 remaining.
+Status: laptop 2 side done on 16 October 2026 (steps 1.1 to 1.5b); enrolment of the three agents (step 1.5) done on 2 December 2026 at the joint session. First use cases (step 1.6): UC-04, UC-01 and UC-02 done on 2 December 2026. **Phase 1 done.**
 
 This file is the journal of phase 1.
 
@@ -187,13 +187,13 @@ Agent log (Services > Wazuh Agent > Logfile / ossec): `wazuh-agentd: INFO: (4102
 
 Suricata alerts in Wazuh: from Kali, `sudo nmap -sS -p 1433,1521,3306,5432,5900 10.10.20.20` (the scan of step 1.1) raised ET SCAN alerts in OPNsense and rule 86601 alerts ("Suricata: Alert - ET SCAN ...") in Wazuh. A scan of ports 1 to 1000, tried first, raised nothing, as already noted in step 1.1: the ET scan rules watch specific database and VNC ports.
 
-### Step 1.6: first use cases (in progress, 2 December 2026, joint session)
+### Step 1.6: first use cases (done, 2 December 2026, joint session)
 
 | Use case | Status |
 |---|---|
 | UC-04 port scan (T1046) | Done in step 1.5: Kali's database-port scan raised rule 86601 alerts in Wazuh |
 | UC-01 SSH brute force (T1110) | Done, below |
-| UC-02 encoded PowerShell (T1059.001) | To do |
+| UC-02 encoded PowerShell (T1059.001) | Done, below |
 
 #### UC-01: SSH brute force with Hydra
 
@@ -235,11 +235,68 @@ Observations:
 - Kali's address is still in MISP: its removal, agreed in the interface file (section 2), is not applied yet on laptop 1. Scores computed on these alerts would carry the 25 MISP points and must not be used for calibration.
 - Not checked yet: the full 5712 alert (field names `data.srcip`, `data.srcuser`, `rule.mitre.id`), whether the 2502 alerts carry the source address, Hydra's own output (number of attempts), and the meaning of the red "!" icon shown next to every run in Shuffle's run list. The exported 5712 alert will replace the hand-written fixture `ai-engine/tests/fixtures/ssh_bruteforce_5712.json`.
 
+#### UC-02: encoded PowerShell on the Windows target
+
+Rule checked first (Wazuh 4.14.9 ruleset, `ruleset/rules/0800-sysmon_id_1.xml`): rule **92057**, level 12, on Sysmon event 1 (process creation), requires both:
+
+| Field | Condition (pcre2, case-insensitive) |
+|---|---|
+| `win.eventdata.parentImage` | `powershell\.exe`: the encoded command must be started from a PowerShell process |
+| `win.eventdata.commandLine` | `powershell\.exe.+\-\b(encodedcommand\|e\|ea\|ec\|encodeda\|encode\|en\|enco)\b` |
+
+The command was therefore typed in a Windows PowerShell console on `target-win`, with `powershell.exe` written in full. The encoded text is `whoami` (harmless), as in step 1.2:
+
+```
+powershell.exe -NoProfile -EncodedCommand dwBoAG8AYQBtAGkA
+```
+
+| Check | Result |
+|---|---|
+| Sysmon event 1 on `target-win` | `UtcTime` 2026-12-02 14:41:25.969, record 2190; parent and child `powershell.exe`, integrity level High (administrator console) |
+| Wazuh, `rule.id:92057` | 1 hit, 15:41:27.934 local (14:41:27.934 UTC), agent `target-win` (002), level 12, "Powershell.exe spawned a powershell process which executed a base64 encoded command", ATT&CK T1059.001 (Execution) |
+| Time from the process to the Wazuh alert | about 2 s |
+| Shuffle and IRIS | not checked in this test (rule level 12, so above the integration threshold of 7) |
+
+Field names confirmed on the exported alert (decoder `windows_eventchannel`, location `EventChannel`): `data.win.eventdata.commandLine`, `image`, `parentImage`, `parentCommandLine`, `user`; `data.win.system.eventID` "1". Wazuh keeps the Windows values escaped: paths arrive with doubled backslashes and the quotes around the program as `\"`. The alert replaced the hand-written fixture `ai-engine/tests/fixtures/powershell_encoded_92057.json` (Windows account name replaced by `labuser`); the tests pass unchanged: 66 passed, 5 model tests deselected.
+
+#### Phase 1 completion
+
+The three conditions of section 1 are met: the three agents report to the manager, Sysmon events and Suricata alerts reach Wazuh, and UC-01, UC-02 and UC-04 raise alerts with their ATT&CK technique. The playbook part of UC-02 (Shuffle, MISP, IRIS) is checked with the next test.
+
 ## 6. Problems met and how they were handled
 
 | Problem | Handling |
 |---|---|
+| Plugin `os-wazuh-agent` refused: "Installation out of date" (step 1.4) | Second firmware update to OPNsense 26.7.7, then the plugin installed |
+| DVWA setup page: "500 Internal Server Error" (step 1.3) | Apache's error log showed the database account missing; account recreated and the connection tested before retrying |
+| A scan of ports 1 to 1000 raised no Suricata alert (steps 1.1, 1.5) | The ET scan rules watch database and VNC ports; the test scan targets those ports |
+| `grep` on the Linux agent's `ossec.log` answered "binary file matches" (step 1.5) | `grep -a` |
+| Rule 92057 only fires for an encoded command started from PowerShell with `powershell.exe` in the command line (step 1.6) | Rule read in the official ruleset before the test; command typed in a PowerShell console with `powershell.exe` in full |
 
 ## 7. Résumé pour le rapport
 
-To be written when the phase is closed.
+### Ce qui a été réalisé
+
+La base de détection du laptop 2 est en place. Suricata tourne sur le pare-feu OPNsense en mode détection (IDS) sur les interfaces des zones cibles et attaque, avec une sélection de catégories Emerging Threats Open ; le réseau protégé est limité aux zones SOC et cibles, pour que la zone d'attaque soit vue comme externe. Sysmon (configuration SwiftOnSecurity) enregistre les processus et leurs lignes de commande sur la cible Windows. L'application vulnérable DVWA est installée sur la cible Linux, ses requêtes apparaissent dans le journal d'Apache. Les agents Wazuh 4.14.9 des deux cibles et l'agent du pare-feu (greffon `os-wazuh-agent`, agent 4.14.8) se sont enrôlés auprès du manager du laptop 1 lors de la séance commune du 2 décembre 2026 ; le greffon transmet les alertes de Suricata.
+
+### Ce qui a été vérifié
+
+| Cas d'usage | Attaque | Alerte Wazuh | ATT&CK |
+|---|---|---|---|
+| UC-04 balayage de ports | `nmap` depuis Kali vers les ports de bases de données de la cible Linux | règle 86601 (alertes Suricata « ET SCAN ») | T1046 |
+| UC-01 force brute SSH | `hydra` depuis Kali sur le SSH de la cible Linux | règle 5712 (niveau 10), et règles 2502 et 86601 | T1110 |
+| UC-02 PowerShell encodé | `powershell.exe -EncodedCommand` sur la cible Windows | règle 92057 (niveau 12), environ 2 s après le processus | T1059.001 |
+
+La force brute SSH est détectée deux fois, indépendamment : par les journaux de la machine et par Suricata. Ses cinq alertes sont arrivées dans DFIR-IRIS par le playbook en 5 à 15 secondes. Les alertes réelles ont confirmé les noms de champs utilisés par le moteur d'analyse (Suricata et Sysmon).
+
+### Difficultés rencontrées
+
+Le greffon Wazuh exigeait un pare-feu à jour ; la page d'installation de DVWA échouait faute de compte de base de données ; les règles Suricata de balayage ne surveillent que certains ports, et la règle 92057 n'accepte qu'une commande encodée lancée depuis PowerShell : les commandes de test ont été choisies d'après les règles officielles.
+
+### Écarts par rapport à la conception
+
+DVWA a été choisie comme application vulnérable (plus légère que Juice Shop). L'agent du pare-feu est en version 4.14.8, imposée par le greffon, compatible avec le manager 4.14.9. Chaque alerte Suricata apparaît deux fois (une par interface surveillée) ; le regroupement des alertes (BF-04) est confié à l'API d'analyse.
+
+### Ce qui reste
+
+Les cas d'usage UC-03 (injection SQL), UC-05 à UC-08 sont testés avec les scénarios de la phase 5. L'adresse de Kali doit être retirée de MISP (convenu avec le laptop 1) avant le calibrage des seuils.

@@ -13,7 +13,10 @@ to the language model as data, but never feed the score or the decision.
 
 Field names follow Wazuh 4.14.9: ``data.srcip``/``data.dstip`` for sshd and web
 logs, ``data.src_ip``/``data.dest_ip`` for Suricata (eve.json naming), and
-``data.win.eventdata.*`` for Sysmon. To be checked against real lab alerts.
+``data.win.eventdata.*`` for Sysmon. Suricata and Sysmon names confirmed on real
+lab alerts (2 December 2026); sshd names still to confirm. Note: Wazuh keeps
+Windows event data escaped, so paths arrive with doubled backslashes and quotes
+as ``\\"``.
 """
 from ipaddress import ip_address
 from typing import Any
