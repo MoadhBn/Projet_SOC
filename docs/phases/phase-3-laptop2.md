@@ -380,3 +380,21 @@ On 2 December 2026 laptop 1 proposed the interface between the laptops in `docs/
 | Joint session | Agreed, plus: at least 5 hours of normal activity with the link up, secrets exchanged in person, T-05 rules ready; memory of laptop 2 with everything running to measure before |
 
 Points with a laptop 2 detail are to be confirmed by laptop 1. The date of the joint session is to be fixed by the team.
+
+## 10. Joint session of 2 December 2026: first real alert
+
+After the cable link and the enrolment of the three agents (`phase-0-laptop2.md` step 0.7, `phase-1-laptop2.md` step 1.5), laptop 1 exported one real Suricata alert from the Wazuh dashboard (rule 86601, "ET SCAN Suspicious inbound to MSSQL port 1433", Kali scan of database ports). It settles the open point of step 4 (A.1) on the Suricata field names:
+
+| Field | Real alert | Assumed in step A.1 |
+|---|---|---|
+| Source address | `data.src_ip` 10.10.30.10 | yes |
+| Destination address and port | `data.dest_ip` 10.10.20.20, `data.dest_port` "1433" (text) | yes |
+| Protocol | `data.proto` "TCP" | yes |
+| Signature, identifier, category | `data.alert.signature`, `data.alert.signature_id` "2010935", `data.alert.category` "Potentially Bad Traffic" | yes |
+| Full log | absent (rule 86601 has `no_full_log`) | yes |
+| Agent | id 003, name `soc-fw.lab.local`, address 10.10.10.254 | hand-written fixture used "opnsense" |
+| Location, decoder | `/var/log/suricata/eve.json`, `json` | yes |
+
+The eve.json naming is confirmed, so laptop 1's wider MISP lookup (step 3.1 of `phase-3-laptop1.md`, `src_ip` and `dest_ip`) was needed. The alert also carries `data.flow.bytes_toserver` and `bytes_toclient`: a byte count exists for flows that raised a Suricata alert, though not for ordinary traffic, so the approximation of network volume in step 8 stays.
+
+The hand-written fixture `ai-engine/tests/fixtures/suricata_scan_86601.json` was replaced by this alert (the indexer document's `_source`, which is what Shuffle receives as `all_fields`); the tests pass unchanged: 66 passed, 5 model tests deselected.

@@ -1,6 +1,6 @@
 # Phase 1: detection base (laptop 2)
 
-Status: laptop 2 side done on 16 October 2026 (steps 1.1 to 1.5b). Remaining: enrolment of the agents and first use cases (steps 1.5 and 1.6), which need the Wazuh manager on laptop 1.
+Status: laptop 2 side done on 16 October 2026 (steps 1.1 to 1.5b); enrolment of the three agents (step 1.5) done on 2 December 2026 at the joint session. Remaining: first use cases (step 1.6).
 
 This file is the journal of phase 1.
 
@@ -156,6 +156,36 @@ Verification in the agents' own logs (no manager needed):
 |---|---|---|
 | target-linux | `wazuh-logcollector: INFO: (1950): Analyzing file: '/var/log/apache2/access.log'` (and `error.log`) | Apache logs are collected |
 | target-win | `wazuh-agent: INFO: (1951): Analyzing event log: 'Microsoft-Windows-Sysmon/Operational'` | Sysmon events are collected |
+
+### Step 1.5: enrolment of the three agents (done, 2 December 2026, joint session)
+
+Done after the cable link (`docs/phases/phase-0-laptop2.md`, step 0.7), with the Wazuh 4.14.9 manager of laptop 1 on 10.10.10.10.
+
+Targets: both agents enrolled on their own as soon as the manager was reachable, then were restarted to check (`systemctl restart wazuh-agent`, `Restart-Service WazuhSvc`).
+
+| Target | Agent log | Meaning |
+|---|---|---|
+| target-linux | `wazuh-agentd: INFO: (4102): Connected to the server ([10.10.10.10]:1514/tcp).` at 10:34, 10:42 and 10:45 (log clock in UTC) | Enrolled and connected; the `ERROR (1208): Unable to connect to enrollment service` lines of 13 November date from before the manager was reachable |
+| target-win | `wazuh-agent: INFO: (4102): Connected to the server ([10.10.10.10]:1514/tcp).` at 11:38, 11:38 and 11:45 (local time) | Same |
+
+On Linux, `grep` must be given `-a`: `ossec.log` contains a few non-text bytes and plain `grep` only answers "binary file matches".
+
+OPNsense: plugin enabled in Services > Wazuh Agent > Settings.
+
+| Setting | Value | Reason |
+|---|---|---|
+| Enable | ticked | |
+| Manager hostname | 10.10.10.10 | |
+| Applications | none | Firewall system logs are not needed by the use cases |
+| Intrusion detection events | ticked | Forwards Suricata alerts (UC-04) |
+| Active response | **off** | It would let the manager run blocking commands on the firewall; automatic blocking comes in phase 4 with its guardrails (protected list, temporary blocks, cancel link) |
+| Policy monitoring and anomaly detection | **off** | Configuration audit of the firewall, not in the use cases; possible extra alerts |
+| System inventory | **off** | Not in the use cases; extra load |
+| Enrollment password, port | empty, 1515 | The manager requires no enrolment password (the targets enrolled without one) |
+
+Agent log (Services > Wazuh Agent > Logfile / ossec): `wazuh-agentd: INFO: (4102): Connected to the server ([10.10.10.10]:1514/tcp).` at 10:57 (UTC). Laptop 1's dashboard lists the three agents as active.
+
+Suricata alerts in Wazuh: from Kali, `sudo nmap -sS -p 1433,1521,3306,5432,5900 10.10.20.20` (the scan of step 1.1) raised ET SCAN alerts in OPNsense and rule 86601 alerts ("Suricata: Alert - ET SCAN ...") in Wazuh. A scan of ports 1 to 1000, tried first, raised nothing, as already noted in step 1.1: the ET scan rules watch specific database and VNC ports.
 
 ## 6. Problems met and how they were handled
 

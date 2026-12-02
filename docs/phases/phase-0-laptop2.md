@@ -1,6 +1,6 @@
 # Phase 0: lab infrastructure (laptop 2)
 
-Status: laptop 2 side finished on 16 October 2026 (started 13 October). Remaining: step 0.7, the cable link with laptop 1, which needs both laptops in the same place.
+Status: laptop 2 side finished on 16 October 2026 (started 13 October); step 0.7, the cable link with laptop 1, done on 2 December 2026.
 
 This file is the journal of phase 0.
 
@@ -287,7 +287,28 @@ Verification:
 
 With OPNsense, both targets and Kali running (9 GB allocated to VMs in total) and ordinary applications open on the host (browser, chat applications, about 3 GB together), only **0.9 GB of the 15.7 GB remained free**. The lab fits, but only with other applications closed. This matters for phase 3: the AI engine also runs on this host (Ollama, analysis API), so during AI tests it will probably be necessary to run only the VMs a scenario needs (for example one target instead of two). This is an observation, to be measured again in phase 3.
 
-### Step 0.7: cable link with laptop 1 (not started, needs both laptops)
+### Step 0.7: cable link with laptop 1 (done, 2 December 2026)
+
+Both laptops in the same place, joined by an Ethernet cable (Realtek card, link at 1 Gbps).
+
+| Change on laptop 2 | Setting | Reason |
+|---|---|---|
+| Host adapter VMnet12 | Disabled (`Disable-NetAdapter`) | 10.10.10.20 must not exist twice |
+| Host Ethernet card | DHCP off, 10.10.10.20/24, no gateway | The host's SOC address moves to the cable; internet stays on Wi-Fi |
+| Windows firewall | Inbound rule "SOC lab - ping from SOC link": ICMPv4 echo request, Ethernet card only, from 10.10.10.0/24 only | Windows classes the new cable network as Public and drops ping; a scoped rule opens less than switching the network to Private |
+| soc-opnsense, Network Adapter 1 (vmx0, SOC) | VMnet12 to VMnet0 (bridged to the Ethernet card), changed in the VM settings with the VM running | The firewall's SOC interface reaches the cable; nothing changed inside OPNsense |
+
+Checked before the change: the VMware Bridge Protocol is enabled on the Ethernet card. Laptop 1 made the same changes on its side (10.10.10.1 on its Ethernet card, soc VM on VMnet0, same ping rule).
+
+Problem met: the first pings failed in both directions although the address of the other host was already in the ARP table (`34-5A-60-2D-51-6E` for 10.10.10.1), which showed the cable and addresses were right; the Windows firewall of the receiving host dropped the echo requests. Fixed with the scoped rule above on both hosts.
+
+| Test | Result |
+|---|---|
+| Laptop 2 host to 10.10.10.1, 10.10.10.254, 10.10.10.10 | replies |
+| Laptop 1 to 10.10.10.20, 10.10.10.254 | replies |
+| Laptop 1 to 10.10.20.10 and 10.10.20.20 (targets, through the firewall) | replies |
+
+To return to solo mode: VMnet12 adapter enabled, DHCP back on the Ethernet card (`Set-NetIPInterface -Dhcp Enabled`), Network Adapter 1 of soc-opnsense back on VMnet12.
 
 ### Step 0.8: connectivity matrix, snapshots (done, OPNsense snapshot to confirm)
 
