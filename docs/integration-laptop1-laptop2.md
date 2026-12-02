@@ -96,6 +96,8 @@ Laptop 2, 2 December 2026: the first three amendments are **agreed and in the co
 
 Both answers carry `score` (severity, misp, anomaly, llm, base, final) and `level`; `/explain` adds `label`, `summary`, `justification` and `error`. A restart of the API forgets the stored analyses (`/explain` then answers 404) and the open groups. The anomaly component is 0 until the API reads the indexer.
 
+Point for laptop 1 (laptop 2, 2 December 2026): the MISP lookup (step 3.1) does not read `data.win.eventdata.destinationIp`. A T-05 alert raised on a Sysmon network connection (event 3) would get no MISP match on 10.10.30.66; adding it as a sixth value of the lookup's list would cover it. The API already reads it (`phase-3-laptop2.md`, section 12).
+
 Laptop 1 notes on its own tasks:
 
 - Port 9200 limited to 10.10.10.20: Docker's published ports bypass `ufw`; the filter goes in iptables' `DOCKER-USER` chain on the soc VM, made persistent.

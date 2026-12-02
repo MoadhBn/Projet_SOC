@@ -24,8 +24,5 @@
     "data": {"srcip": "10.10.30.10", "srcport": "50122", "srcuser": "admin"},
     "location": "/var/log/auth.log"
   },
-  "misp_attributes": [
-    {"id": "1", "event_id": "1", "type": "ip-src", "category": "Network activity", "value": "10.10.30.10", "to_ids": true},
-    {"id": "2", "event_id": "1", "type": "ip-dst", "category": "Network activity", "value": "10.10.30.10", "to_ids": true}
-  ]
+  "misp_attributes": []
 }

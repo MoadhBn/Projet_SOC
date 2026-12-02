@@ -105,14 +105,25 @@ def test_analyze_returns_base_score_and_flags_as_strings(client, model):
     assert result["rule_id"] == "5712"
     assert result["mitre_ids"] == ["T1110"]
     assert result["source_ip"] == "10.10.30.10"
-    # Level 10 (33.33) plus a MISP match (25): base 58.33, high with the placeholder thresholds.
-    assert result["score"] == {"severity": 33.33, "misp": 25.0, "anomaly": 0.0, "llm": 0.0, "base": 58.33, "final": 58.33}
-    assert result["level"] == "high"
-    assert result["respond_before_llm"] == "true"
+    # Level 10, no MISP match (Kali is not an indicator): base 33.33, medium with the placeholder thresholds.
+    assert result["score"] == {"severity": 33.33, "misp": 0.0, "anomaly": 0.0, "llm": 0.0, "base": 33.33, "final": 33.33}
+    assert result["level"] == "medium"
+    assert result["respond_before_llm"] == "false"
     assert result["new_group"] == "true"
     assert result["group_count"] == 1
     assert len(result["analysis_id"]) == 32
     assert model.calls == 0  # the fast call never waits for the model
+
+
+def test_analyze_c2_connection_with_misp_match(client):
+    """T-05: level 12 (40) plus the MISP match on the destination (25): high at once."""
+    result = analyze(client, "c2_connection_t05.json")
+    assert result["dest_ip"] == "10.10.30.66"
+    assert result["score"]["misp"] == 25.0
+    assert result["score"]["base"] == 65.0
+    assert result["level"] == "high"
+    assert result["respond_before_llm"] == "true"
+    assert result["group_key"] == "100100|10.10.20.10"
 
 
 def test_analyze_low_alert(client):
@@ -141,7 +152,8 @@ def test_same_rule_and_source_join_one_group(client, clock):
     assert second["group_count"] == 2
     assert second["analysis_id"] != first["analysis_id"]
     # Inside a group, /analyze still answers in full: the response follows respond_before_llm.
-    assert second["respond_before_llm"] == "true"
+    assert second["level"] == first["level"]
+    assert second["respond_before_llm"] == first["respond_before_llm"]
 
 
 def test_group_closes_after_ten_quiet_minutes(client, clock):
@@ -196,9 +208,7 @@ def test_explain_adds_label_points_to_the_stored_base(client, model):
 
 def test_label_can_raise_the_level_to_respond(client, monkeypatch):
     # Level 10 without MISP: base 33.33 (medium); "malicious" adds 10: 43.33, high.
-    payload = body("ssh_bruteforce_5712.json")
-    payload["misp_attributes"] = []
-    analysis = analyze(client, payload=payload)
+    analysis = analyze(client)
     assert analysis["level"] == "medium"
     assert analysis["respond_before_llm"] == "false"
     result = client.post("/explain", json={"analysis_id": analysis["analysis_id"]}, headers=HEADERS).json()
@@ -220,7 +230,7 @@ def test_unknown_analysis_id(client):
 
 def test_model_failure_gives_no_label_and_keeps_the_base(client, monkeypatch):
     monkeypatch.setattr(main, "explain", FakeModel(label=None, error="ollama unreachable: ConnectError"))
-    analysis = analyze(client)
+    analysis = analyze(client, "c2_connection_t05.json")  # high base: the response stands
     result = client.post("/explain", json={"analysis_id": analysis["analysis_id"]}, headers=HEADERS).json()
     assert result["label"] is None
     assert result["error"] == "ollama unreachable: ConnectError"

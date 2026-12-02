@@ -13,7 +13,8 @@ to the language model as data, but never feed the score or the decision.
 
 Field names follow Wazuh 4.14.9: ``data.srcip``/``data.dstip`` for sshd and web
 logs, ``data.src_ip``/``data.dest_ip`` for Suricata (eve.json naming), and
-``data.win.eventdata.*`` for Sysmon. Suricata and Sysmon names confirmed on real
+``data.win.eventdata.*`` for Sysmon (``sourceIp``/``destinationIp`` for network
+connections, ``queryName`` for DNS queries: to confirm on real alerts). Suricata and Sysmon names confirmed on real
 lab alerts (2 December 2026); sshd names still to confirm. Note: Wazuh keeps
 Windows event data escaped, so paths arrive with doubled backslashes and quotes
 as ``\\"``.
@@ -113,7 +114,16 @@ UNTRUSTED_DATA_FIELDS: dict[str, tuple[str, ...]] = {
     "image": ("win", "eventdata", "image"),
     "parent_image": ("win", "eventdata", "parentImage"),
     "win_user": ("win", "eventdata", "user"),
+    # Sysmon DNS query (event 22): the domain is chosen by whoever runs the program.
+    "dns_query": ("win", "eventdata", "queryName"),
 }
+
+# Trusted network fields, first match wins: sshd and web logs, Suricata (eve.json),
+# Sysmon network connection (event 3). Addresses are kept only if valid.
+SOURCE_IP_PATHS = (("srcip",), ("src_ip",), ("win", "eventdata", "sourceIp"))
+DEST_IP_PATHS = (("dstip",), ("dest_ip",), ("win", "eventdata", "destinationIp"))
+DEST_PORT_PATHS = (("dstport",), ("dest_port",), ("win", "eventdata", "destinationPort"))
+PROTOCOL_PATHS = (("protocol",), ("proto",), ("win", "eventdata", "protocol"))
 
 
 def _get(data: dict[str, Any], path: tuple[str, ...]) -> Any:
@@ -146,10 +156,11 @@ def _ip(value: Any) -> str | None:
         return None
 
 
-def _first(data: dict[str, Any], *keys: str) -> Any:
-    for key in keys:
-        if data.get(key) not in (None, ""):
-            return data[key]
+def _first(data: dict[str, Any], paths: tuple[tuple[str, ...], ...]) -> Any:
+    for path in paths:
+        value = _get(data, path)
+        if value not in (None, ""):
+            return value
     return None
 
 
@@ -191,10 +202,10 @@ def trim(request: AnalyzeRequest) -> TrimmedAlert:
         agent_id=alert.agent.id,
         agent_name=alert.agent.name,
         agent_ip=_ip(alert.agent.ip),
-        source_ip=_ip(_first(data, "srcip", "src_ip")),
-        dest_ip=_ip(_first(data, "dstip", "dest_ip")),
-        dest_port=_text(_first(data, "dstport", "dest_port")),
-        protocol=_text(_first(data, "protocol", "proto")),
+        source_ip=_ip(_first(data, SOURCE_IP_PATHS)),
+        dest_ip=_ip(_first(data, DEST_IP_PATHS)),
+        dest_port=_text(_first(data, DEST_PORT_PATHS)),
+        protocol=_text(_first(data, PROTOCOL_PATHS)),
         misp_match=len(attributes) > 0,
         misp_indicators=indicators,
         untrusted=untrusted,

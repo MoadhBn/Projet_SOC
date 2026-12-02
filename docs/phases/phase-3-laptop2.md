@@ -497,4 +497,24 @@ Problems met:
 
 Lesson: on a Windows host, check for program rules ("allow access" answers) before relying on a port rule; they can open more than the port rule and hide that it does not match.
 
-Step A.6 is done on laptop 2. Next, on laptop 1: the key stored in Shuffle and the `/analyze` and `/explain` calls added to the playbook. Not yet done on laptop 2: the anomaly component (reading the indexer), the explanation quality points of this section (model comparison).
+Step A.6 is done on laptop 2 (the T-05 fixture and the Sysmon network fields followed, section 12). Next, on laptop 1: the key stored in Shuffle and the `/analyze` and `/explain` calls added to the playbook. Not yet done on laptop 2: the anomaly component (reading the indexer), the explanation quality points of this section (model comparison).
+
+## 12. Fixtures after the MISP redesign; T-05 fixture
+
+Done on 2 December 2026, laptop 2 alone (agreed in `docs/integration-laptop1-laptop2.md`, section 2).
+
+| Change | Reason |
+|---|---|
+| `ssh_bruteforce_5712.json` and `web_sqli_31103.json`: Kali's MISP attributes removed (empty list) | Kali's address is no longer an indicator; the fixtures must match what Shuffle will send |
+| New `c2_connection_t05.json`: Sysmon event 3 from `target-win` (10.10.20.10) to 10.10.30.66 port 443, MISP attribute `ip-dst` 10.10.30.66 | Keeps the MISP match tested (T-05, UC-08). Rule `100100`, level 12 and port 443 are placeholders until laptop 1's T-05 rule (step 3.5b) and the OPNsense rule exist |
+| `app/alert.py` reads the Sysmon network fields: `win.eventdata.sourceIp`, `destinationIp`, `destinationPort`, `protocol` (after the sshd and Suricata names); `queryName` (DNS query, event 22) kept as **untrusted** text | Without them a T-05 alert had no destination: no destination address for the IRIS case nor, in phase 4, for the block of the destination. The domain is chosen by whoever runs the program, so it is attacker-written |
+
+Finding for laptop 1: the playbook's MISP lookup reads `data.srcip`, `data.src_ip`, `data.dstip`, `data.dest_ip` and `data.win.eventdata.queryName` (`phase-3-laptop1.md`, step 3.1), but not `data.win.eventdata.destinationIp`. A T-05 alert raised on a Sysmon network connection (event 3) would therefore get **no MISP match** on 10.10.30.66; only the DNS query (event 22) would match through the domain. Added to the interface file for laptop 1.
+
+Effect on the scores with the placeholder thresholds: SSH 5712 now has a base of 33.33 (medium, as expected in section 2); the T-05 fixture has 65 (40 + 25, high, `respond_before_llm` "true").
+
+Not verified: the Sysmon event 3 and 22 field names (`sourceIp`, `destinationIp`, `destinationPort`, `queryName`) follow the naming of the real 92057 alert (Sysmon field name with a lowercase first letter), not yet a real event 3 or 22 alert.
+
+| Check | Result |
+|---|---|
+| `.venv\Scripts\python -m pytest` | 92 passed, 5 model tests deselected (new: web fixture without MISP, T-05 fixture, DNS query untrusted, log fields before Sysmon fields, T-05 through `/analyze`) |

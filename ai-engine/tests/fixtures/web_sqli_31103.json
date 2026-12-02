@@ -27,7 +27,5 @@
     },
     "location": "/var/log/apache2/access.log"
   },
-  "misp_attributes": [
-    {"id": "1", "event_id": "1", "type": "ip-src", "category": "Network activity", "value": "10.10.30.10", "to_ids": true}
-  ]
+  "misp_attributes": []
 }

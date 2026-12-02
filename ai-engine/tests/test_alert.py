@@ -30,10 +30,43 @@ def test_ssh_bruteforce_fixture():
     assert t.mitre_ids == ["T1110"]
     assert t.agent_name == "linux-target"
     assert t.source_ip == "10.10.30.10"
-    assert t.misp_match is True
-    assert [i.value for i in t.misp_indicators] == ["10.10.30.10", "10.10.30.10"]
+    # Kali's address is no longer a MISP indicator (interface file, section 2).
+    assert t.misp_match is False
+    assert t.misp_indicators == []
     assert t.untrusted["src_user"] == "admin"
     assert "Invalid user admin" in t.untrusted["full_log"]
+
+
+def test_web_fixture_without_misp_match():
+    t = trimmed(load("web_sqli_31103.json"))
+    assert t.mitre_ids == ["T1190"]
+    assert t.source_ip == "10.10.30.10"
+    assert t.misp_match is False
+    assert "sqli" in t.untrusted["url"]
+
+
+def test_c2_connection_fixture_reads_sysmon_network_fields():
+    """T-05: Sysmon event 3 towards the lab C2 address, known in MISP."""
+    t = trimmed(load("c2_connection_t05.json"))
+    assert t.mitre_ids == ["T1071"]
+    assert t.source_ip == "10.10.20.10"
+    assert t.dest_ip == "10.10.30.66"
+    assert t.dest_port == "443"
+    assert t.protocol == "tcp"
+    assert t.misp_match is True
+    assert [(i.type, i.value) for i in t.misp_indicators] == [("ip-dst", "10.10.30.66")]
+
+
+def test_dns_query_is_untrusted():
+    data = {"win": {"eventdata": {"queryName": "malicious.test.lab"}, "system": {"eventID": "22"}}}
+    t = trimmed(minimal_body(data=data))
+    assert t.untrusted["dns_query"] == "malicious.test.lab"
+    assert "malicious.test.lab" not in json.dumps(t.model_dump(exclude={"untrusted"}))
+
+
+def test_log_fields_win_over_sysmon_fields():
+    t = trimmed(minimal_body(data={"srcip": "10.10.30.10", "win": {"eventdata": {"sourceIp": "10.10.20.10"}}}))
+    assert t.source_ip == "10.10.30.10"
 
 
 def test_powershell_fixture():

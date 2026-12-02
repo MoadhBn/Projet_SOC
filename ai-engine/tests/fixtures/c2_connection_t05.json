@@ -1,0 +1,76 @@
+{
+  "alert": {
+    "input": {
+      "type": "log"
+    },
+    "agent": {
+      "ip": "10.10.20.10",
+      "name": "target-win",
+      "id": "002"
+    },
+    "manager": {
+      "name": "wazuh.manager"
+    },
+    "data": {
+      "win": {
+        "eventdata": {
+          "utcTime": "2026-12-03 09:12:04.512",
+          "processGuid": "{8d1b83a7-5a10-6b11-7004-000000000800}",
+          "processId": "4120",
+          "image": "C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe",
+          "user": "TARGET-WIN\\\\labuser",
+          "protocol": "tcp",
+          "initiated": "true",
+          "sourceIsIpv6": "false",
+          "sourceIp": "10.10.20.10",
+          "sourceHostname": "target-win",
+          "sourcePort": "50311",
+          "destinationIsIpv6": "false",
+          "destinationIp": "10.10.30.66",
+          "destinationHostname": "malicious.test.lab",
+          "destinationPort": "443"
+        },
+        "system": {
+          "eventID": "3",
+          "providerName": "Microsoft-Windows-Sysmon",
+          "channel": "Microsoft-Windows-Sysmon/Operational",
+          "computer": "target-win",
+          "level": "4",
+          "severityValue": "INFORMATION"
+        }
+      }
+    },
+    "rule": {
+      "firedtimes": 1,
+      "mail": true,
+      "level": 12,
+      "description": "Connection to a known command and control address (lab CDB list)",
+      "groups": [
+        "sysmon",
+        "sysmon_event3",
+        "c2"
+      ],
+      "mitre": {
+        "technique": [
+          "Application Layer Protocol"
+        ],
+        "id": [
+          "T1071"
+        ],
+        "tactic": [
+          "Command and Control"
+        ]
+      },
+      "id": "100100"
+    },
+    "location": "EventChannel",
+    "decoder": {
+      "name": "windows_eventchannel"
+    },
+    "id": "1796290324.4100512",
+    "timestamp": "2026-12-03T09:12:05.101+0000"
+  },
+  "misp_attributes": [
+    {"id": "3", "event_id": "2", "category": "Network activity", "type": "ip-dst", "value": "10.10.30.66", "to_ids": true, "comment": "T-05 lab command and control address"}
+  ]
+}

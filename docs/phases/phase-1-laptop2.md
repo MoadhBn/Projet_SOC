@@ -255,13 +255,13 @@ powershell.exe -NoProfile -EncodedCommand dwBoAG8AYQBtAGkA
 | Sysmon event 1 on `target-win` | `UtcTime` 2026-12-02 14:41:25.969, record 2190; parent and child `powershell.exe`, integrity level High (administrator console) |
 | Wazuh, `rule.id:92057` | 1 hit, 15:41:27.934 local (14:41:27.934 UTC), agent `target-win` (002), level 12, "Powershell.exe spawned a powershell process which executed a base64 encoded command", ATT&CK T1059.001 (Execution) |
 | Time from the process to the Wazuh alert | about 2 s |
-| Shuffle and IRIS | not checked in this test (rule level 12, so above the integration threshold of 7) |
+| Shuffle and IRIS | Checked by laptop 1: IRIS alert 472 at 14:41:37 UTC, about 10 s after the Wazuh alert (`phase-3-laptop1.md`, step 3.6) |
 
 Field names confirmed on the exported alert (decoder `windows_eventchannel`, location `EventChannel`): `data.win.eventdata.commandLine`, `image`, `parentImage`, `parentCommandLine`, `user`; `data.win.system.eventID` "1". Wazuh keeps the Windows values escaped: paths arrive with doubled backslashes and the quotes around the program as `\"`. The alert replaced the hand-written fixture `ai-engine/tests/fixtures/powershell_encoded_92057.json` (Windows account name replaced by `labuser`); the tests pass unchanged: 66 passed, 5 model tests deselected.
 
 #### Phase 1 completion
 
-The three conditions of section 1 are met: the three agents report to the manager, Sysmon events and Suricata alerts reach Wazuh, and UC-01, UC-02 and UC-04 raise alerts with their ATT&CK technique. The playbook part of UC-02 (Shuffle, MISP, IRIS) is checked with the next test.
+The three conditions of section 1 are met: the three agents report to the manager, Sysmon events and Suricata alerts reach Wazuh, and UC-01, UC-02 and UC-04 raise alerts with their ATT&CK technique. UC-01 and UC-02 also reached DFIR-IRIS through the playbook.
 
 ## 6. Problems met and how they were handled
 
