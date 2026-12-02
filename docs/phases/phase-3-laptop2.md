@@ -360,3 +360,5 @@ Scores on synthetic data (model trained on 200 normal windows, 100 other normal 
 | Process storm (200 processes in 10 minutes at 2 p.m.) | **0.14, lower than some normal windows** |
 
 Isolation Forest only splits between the values it saw in training: a value twenty times above normal ends in the same leaf as the highest normal value, so it looks like an ordinary edge case. A point unusual on one feature only (the process storm) is then not isolated faster than normal windows. Variants tried, none separating the process storm: 300 trees, `max_samples` 64, without the `events` feature, one feature per tree (raw scores of the process storm 0.50 to 0.58, normal maximum 0.56 to 0.66). This is a property of the method, not of the code; real activity may behave differently, but the limit has to be decided before calibration.
+
+Decision on 2 December 2026: Isolation Forest alone (option A), limit documented. Fallback (option B): a check of each count against its maximum in training (about 20 lines, no new library), to add only if the unusual-activity test on real data at the joint session is missed.
