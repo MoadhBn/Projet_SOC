@@ -5,7 +5,7 @@ Team: Mohamed Nadhir Abidi, Mohamed Amine Rhimi, Moadh Ben Naceur. Supervisor: M
 
 This file is the entry point for anyone joining the work: what the project is, where it stands, what each laptop still has to do, and the rules the team follows. Details live in the phase journals (`docs/phases/`) and in the brief (`docs/SOC_IA_PROJECT_BRIEF.md`), which remains the source of truth for every design decision.
 
-Last updated: 1 December 2026, from the journals of both laptops.
+Last updated: 2 December 2026 (joint session), from the journals of both laptops.
 
 ## 1. The project in short
 
@@ -43,8 +43,8 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 
 | Phase | Content | Laptop 1 | Laptop 2 | Milestone |
 |---|---|---|---|---|
-| 0 | VMs, zones, firewall, cable link | **done** except step 0.7 (cable) | **done** except step 0.7 (cable) | |
-| 1 | Detection base | **done** on its side: Wazuh 4.14.9 running; enrolment and use cases need the joint session | **done** on its side; enrolment and use cases wait for the manager | Séance 4 |
+| 0 | VMs, zones, firewall, cable link | **done**; cable link (step 0.7) done at the joint session of 2 December | **done**; cable link (step 0.7) done on 2 December | |
+| 1 | Detection base | **done** on its side: Wazuh 4.14.9 running, three agents active since 2 December | **almost done**: three agents enrolled (2 December); use cases UC-04 (port scan) and UC-01 (SSH brute force, rule 5712) detected and carried to IRIS by the playbook; UC-02 (encoded PowerShell) remaining | Séance 4 |
 | 2 | MISP, Shuffle, DFIR-IRIS, first playbook | **done** on its side: Shuffle 2.3.0, DFIR-IRIS 2.4.29 and MISP 2.5.52 running; Wazuh alerts of the use cases are looked up in MISP and become IRIS alerts automatically; playbook in `shuffle/`. Tests with real attacks need the joint session | nothing to do yet | |
 | 3 | AI engine | **started** (Shuffle side): branch conditions tested, MISP lookup on source, destination and domain, restart of services checked; interface with the API proposed in `docs/integration-laptop1-laptop2.md` | **in progress**: models compared, API skeleton with the score formula, input format from Shuffle defined, explanation by Gemma 3 4B with a fixed JSON answer, prompt-injection tests, RAG knowledge base in ChromaDB, Isolation Forest code (training waits for real activity) | |
 | 4 | Response, cancel link, unblock, dashboards | not started | not started | |
@@ -54,6 +54,7 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 
 - **Phase 0** (`docs/phases/phase-0-laptop2.md`): three VMware networks, OPNsense 26.7.7 with four interfaces and the rules above, Linux target (Ubuntu 26.04.1, SSH), Windows target (Windows 10 Pro 1903), Kali (text mode). Every allowed and blocked path tested, blocks visible in the firewall log, snapshots taken, scrubbed firewall configuration in the repository.
 - **Phase 1** (`docs/phases/phase-1-laptop2.md`): Suricata in detection mode on the TARGETS and ATTACK interfaces with selected Emerging Threats Open rules (alerts confirmed); Sysmon on the Windows target (encoded PowerShell recorded); DVWA on the Linux target (requests visible in Apache's log); Wazuh agents 4.14.9 installed on both targets, reading Sysmon and Apache logs, waiting for the manager; Wazuh agent plugin on OPNsense (agent 4.14.8), installed and disabled.
+- **Joint session, 2 December 2026**: cable link (`phase-0-laptop2.md`, step 0.7; scoped Windows ping rule needed on both hosts), three agents enrolled and the OPNsense plugin forwarding Suricata alerts (`phase-1-laptop2.md`, step 1.5), first use cases (step 1.6): a Hydra brute force from Kali on the Linux target's SSH raised rule 5712 (level 10, T1110), two rule 2502 alerts and two Suricata alerts; five IRIS alerts in about 5 to 15 s; MISP still matches Kali (removal agreed, not applied yet). First real Suricata alert used as a test fixture (`phase-3-laptop2.md`, section 10).
 - **Phase 3, early** (`docs/phases/phase-3-laptop2.md`): Ollama on the host; first comparison of Llama 3.2 3B, Qwen2.5 3B and Gemma 3 4B (Gemma provisional favourite for French quality); analysis API skeleton (`ai-engine/`) with the score formula; input format from Shuffle (full Wazuh alert plus MISP attributes) and alert trimming with attacker-written text kept apart; explanation by the language model (fixed JSON answer in French, untrusted text fenced, a failure only means no label), about 12 to 14 s per explanation on Gemma 3 4B; prompt-injection tests against the model and prompt hardening (Gemma resists 3 to 4 of 5 attempts in its explanation, up from 2; it still believes a fake "approved by the SOC" comment; the score and the response are unaffected by design); RAG knowledge base (`ai-engine/knowledge/`: the nine ATT&CK techniques of UC-01 to UC-08 and the three response procedures, ChromaDB 1.5.9 embedded, exact lookup by technique, semantic search as fallback; with it Gemma resisted 5 of 5 injection tests); anomaly model code (Isolation Forest per machine on 10-minute windows, scikit-learn 1.9.1; on synthetic data a night brute force stands out but a single-feature spike does not, limit to decide); 66 passing tests plus 5 model tests run on demand.
 
 ### Done on laptop 1
@@ -70,7 +71,7 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 | Whether OPNsense expires a block by itself | **Answered as far as the docs go**: nothing documented; Shuffle schedules the unblock as designed. Entries of an External alias are lost when the firewall reboots |
 | OPNsense API calls to add and remove a blocked address | **Half answered**: add is `POST /api/firewall/alias_util/add/SOC_BLOCKLIST`; delete to confirm in the API reference (phase 4). Also found: the plugin's active response `opnsense-fw` can block addresses, to compare in phase 4 |
 | Wazuh's integration towards a Shuffle webhook, alert level threshold | **Answered for the integration**: built-in `shuffle` integration of the Integrator module, alerts posted to `http://10.10.10.10:5001/api/v1/hooks/webhook_<id>` (inside the VM), full alert under `all_fields`. **Threshold answered**: level 7 or more, plus rule 86601 (Suricata alerts are level 3), from the rule levels of the use cases; two `shuffle` blocks, both loaded |
-| VMware bridging on the laptops' Ethernet cards | **Open** (step 0.7) |
+| VMware bridging on the laptops' Ethernet cards | **Answered** (2 December): VMnet0 bridged to the Ethernet card works on both laptops; the Windows firewall needed a scoped ping rule (`phase-0-laptop2.md`, step 0.7) |
 | Real memory use on laptop 1 | **Answered without agents**: the four tools fit together in a 10 GB VM, about 5.9 GiB in all (Wazuh 1.95, Shuffle 1.97, MISP 1.25 with MariaDB buffer at 256 MB, DFIR-IRIS 0.75), against 10.5 GB estimated; VM swap about 0.2 GiB. A VM of 11 GB left the Windows host with 126 MB available, so the VM runs at 10 GB; the host keeps 0.2 to 0.3 GB available with the VM at its maximum. To measure again with agents and scenarios |
 | French quality of the 3B models | **First answer**: usable but imperfect; Gemma 3 4B clearly better; confirm with the real prompt on 20 to 30 lab alerts |
 
@@ -127,9 +128,9 @@ Temporary arrangement while the team works apart: on laptop 2 the SOC link runs 
 |---|---|---|
 | 0.7 | Cable between the laptops. Laptop 1: soc VM adapter 1 from VMnet12 to VMnet0 (bridged, bound to Ethernet), 10.10.10.1 moved from the VMnet12 host adapter to the Ethernet card (no gateway), VMnet12 host adapter disabled. Laptop 2: firewall adapter 1 to VMnet0, VMnet12 host adapter disabled, 10.10.10.20 moved to the Ethernet card | Laptop 2 host and OPNsense ping 10.10.10.1 and 10.10.10.10; the soc VM pings 10.10.10.254 and, through its route, 10.10.20.20 |
 | 1.5 | Agents enrol: targets automatically (already pointed at 10.10.10.10); OPNsense plugin enabled with manager 10.10.10.10 and "Intrusion detection events" ticked | Three agents active in the Wazuh dashboard; Suricata alerts visible in Wazuh |
-| 1.6 | First use cases: SSH brute force (UC-01), encoded PowerShell (UC-02), port scan (UC-04), from Kali or on the Windows target | An alert for each in Wazuh, with its ATT&CK technique |
-| 2 | Same attacks through the playbook | One IRIS alert each (rules 5712/5763, 92057, 86601), MISP match for Kali 10.10.30.10; note the number of Suricata alerts |
-| - | First real Suricata alert: check its field names (`data.src_ip` expected, from eve.json) | If confirmed, the playbook's MISP lookup must also read `data.src_ip` (it reads `data.srcip` only) |
+| 1.6 | First use cases: SSH brute force (UC-01), encoded PowerShell (UC-02), port scan (UC-04), from Kali or on the Windows target | An alert for each in Wazuh, with its ATT&CK technique. **UC-04 and UC-01 done on 2 December** (86601; 5712 with T1110); UC-02 remaining |
+| 2 | Same attacks through the playbook | One IRIS alert each (rules 5712/5763, 92057, 86601), MISP match for Kali 10.10.30.10; note the number of Suricata alerts. **UC-01 done on 2 December**: 5 IRIS alerts (5712, two 2502, two 86601) |
+| - | First real Suricata alert: check its field names (`data.src_ip` expected, from eve.json) | **Done on 2 December**: eve.json names confirmed (`phase-3-laptop2.md`, section 10) |
 | - | Windows firewall on laptop 2 allows the soc VM to reach the analysis API port (needed for phase 3) | Shuffle can call `http://10.10.10.20:8000/health` |
 
 ### Phase 2 (laptop 1): done on 26 November 2026

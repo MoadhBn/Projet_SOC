@@ -1,6 +1,6 @@
 # Phase 1: detection base (laptop 2)
 
-Status: laptop 2 side done on 16 October 2026 (steps 1.1 to 1.5b); enrolment of the three agents (step 1.5) done on 2 December 2026 at the joint session. Remaining: first use cases (step 1.6).
+Status: laptop 2 side done on 16 October 2026 (steps 1.1 to 1.5b); enrolment of the three agents (step 1.5) done on 2 December 2026 at the joint session. First use cases (step 1.6): UC-04 and UC-01 done on 2 December 2026; UC-02 remaining.
 
 This file is the journal of phase 1.
 
@@ -186,6 +186,54 @@ OPNsense: plugin enabled in Services > Wazuh Agent > Settings.
 Agent log (Services > Wazuh Agent > Logfile / ossec): `wazuh-agentd: INFO: (4102): Connected to the server ([10.10.10.10]:1514/tcp).` at 10:57 (UTC). Laptop 1's dashboard lists the three agents as active.
 
 Suricata alerts in Wazuh: from Kali, `sudo nmap -sS -p 1433,1521,3306,5432,5900 10.10.20.20` (the scan of step 1.1) raised ET SCAN alerts in OPNsense and rule 86601 alerts ("Suricata: Alert - ET SCAN ...") in Wazuh. A scan of ports 1 to 1000, tried first, raised nothing, as already noted in step 1.1: the ET scan rules watch specific database and VNC ports.
+
+### Step 1.6: first use cases (in progress, 2 December 2026, joint session)
+
+| Use case | Status |
+|---|---|
+| UC-04 port scan (T1046) | Done in step 1.5: Kali's database-port scan raised rule 86601 alerts in Wazuh |
+| UC-01 SSH brute force (T1110) | Done, below |
+| UC-02 encoded PowerShell (T1059.001) | To do |
+
+#### UC-01: SSH brute force with Hydra
+
+Hydra is a password-guessing tool shipped with Kali: it tries a list of passwords against a login service. It plays the attacker of scenario T-01.
+
+Command, on Kali (10.10.30.10), against the Linux target's SSH (the attack path ATTACK to TARGETS, allowed by rule 3):
+
+```
+hydra -l nouser -P pw.txt -t 4 ssh://10.10.20.20
+```
+
+`-l nouser`: one user name, which does not exist on the target; `-P pw.txt`: a small local password list (not in the repository); `-t 4`: four parallel connections.
+
+Rules involved (Wazuh 4.14.9 ruleset, `ruleset/rules/0095-sshd_rules.xml` and `0020-syslog_rules.xml` at tag v4.14.9):
+
+| Rule | Level | Fires on | ATT&CK |
+|---|---|---|---|
+| 5710 | 5 | One login attempt with a non-existent user | T1110.001, T1021.004 |
+| 5712 | 10 | 8 alerts 5710 from the same source address within 120 s; then silent for 60 s (`ignore`) | T1110 |
+| 2502 | 10 | A syslog line "more authentication failures" or "REPEATED login failures" (PAM, when a connection closes after several failures) | T1110 |
+
+Because the user does not exist, the brute-force rule is 5712, not 5763 (8 failed passwords of an existing user). Rule 5710 is not sent to Shuffle (Wazuh's integration script skips it, phase 3 journal, step A.1), so only the correlation rule reaches the playbook, as intended.
+
+Results (times in local time, UTC+1, unless marked UTC; screenshots from laptop 1):
+
+| Check | Result |
+|---|---|
+| Wazuh, `rule.id:5712`, last 45 minutes | 1 hit, 15:15:02.061, agent `target-linux`, level 10, "sshd: brute force trying to get access to the system. Non existent user." |
+| Suricata, same attack | 2 alerts, rule 86601: "ET SCAN Potential SSH Scan" and "ET SCAN LibSSH Based Frequent SSH Connections Likely BruteForce Attack" (first event 14:14:59.807 UTC), source 10.10.30.10, destination 10.10.20.20 |
+| Shuffle, workflow `Wazuh-Alerts` | 5 runs started at 15:15:00, 15:15:00, 15:15:02, 15:15:08, 15:15:09; the run checked (86601) is FINISHED in 7 s |
+| DFIR-IRIS | 5 alerts, all tagged `misp-checked`: #467 and #468 (86601) and #469 (5712) at 15:15:07, #470 and #471 (2502) at 15:15:23 |
+| MISP | Match on 10.10.30.10 (event 1, attribute `ip-src`, comment "Kali - lab attacker (source)") for the Suricata alerts |
+| Time from Wazuh alert to IRIS alert | about 5 s for 5712 (15:15:02 to 15:15:07), about 7 s for the first Suricata alert; 15 s for 2502 |
+
+Observations:
+
+- UC-01 is detected twice, independently: on the host (5712, 2502) and on the network (Suricata). The ATT&CK technique T1110 comes from the Wazuh rule.
+- One attack gave five IRIS alerts. This is what the grouping in the analysis API (BF-04, `docs/integration-laptop1-laptop2.md`, section 4) has to reduce: with the key "rule plus source", the two Suricata alerts fall into one group.
+- Kali's address is still in MISP: its removal, agreed in the interface file (section 2), is not applied yet on laptop 1. Scores computed on these alerts would carry the 25 MISP points and must not be used for calibration.
+- Not checked yet: the full 5712 alert (field names `data.srcip`, `data.srcuser`, `rule.mitre.id`), whether the 2502 alerts carry the source address, Hydra's own output (number of attempts), and the meaning of the red "!" icon shown next to every run in Shuffle's run list. The exported 5712 alert will replace the hand-written fixture `ai-engine/tests/fixtures/ssh_bruteforce_5712.json`.
 
 ## 6. Problems met and how they were handled
 
