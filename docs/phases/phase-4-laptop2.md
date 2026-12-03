@@ -57,4 +57,10 @@ This answers the open point of the brief's section 12 on the OPNsense API calls:
 
 Residual risk, kept for the report: the privilege is not limited to one alias. A stolen key could add or remove runtime entries of other Host, Network or External aliases (for example `WAZUH_MANAGER`), not change their definitions, rules or anything else; entries added this way disappear at the next reboot. Mitigation: the key exists only in Shuffle (and on laptop 2 for this test), and the firewall's web interface and API are reachable only from the SOC network (rule 9).
 
-Pending: a check that the key is refused outside its privilege (`/api/firewall/alias/search_item`, `/api/core/firmware/status`: HTTP 403 expected); the key's hand-over to laptop 1 and its removal from the browser's downloads folder.
+| Same key outside its privilege: `GET /api/firewall/alias/search_item`, `GET /api/core/firmware/status` | HTTP 403 and HTTP 403: refused |
+
+Pending: the key's hand-over to laptop 1 (in person) and its removal from the browser's downloads folder.
+
+### Step 4.2: response target and protected list (proposed, waiting for laptop 1)
+
+Proposal written in `docs/integration-laptop1-laptop2.md`, section 8, on 3 December 2026: the API returns `response_action` (`block_ip`, `host_response`, `none`), `block_ip`, `response_reason` and `block_minutes`, chosen from validated addresses against the protected networks (SOC link, targets, firewall addresses, loopback); Shuffle keeps a copy of the protected list as a second barrier. Applied in `ai-engine/` once laptop 1 agrees.

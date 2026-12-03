@@ -117,3 +117,21 @@ Laptop 1 notes on its own tasks:
 | This file, `docs/PROJECT_STATUS.md` | both, each in its own sections; always `git pull --rebase` first |
 
 Status: agreed.
+
+## 8. Response target and protected list (phase 4)
+
+Status: **proposed by laptop 2 on 3 December 2026**, to be confirmed by laptop 1. Nothing is changed in the API before.
+
+The brief (section 7) asks that the response depend on the attack type, that the blocked address always be the one outside the protected zone, and (section 8) that SOC machines and essential equipment never be blocked automatically. Proposal: the API decides **what** to do and **which address**, from trusted fields only (validated addresses, never attacker-written text); Shuffle only executes.
+
+| Point | Proposal | Reason |
+|---|---|---|
+| Protected networks | 10.10.10.0/24 (SOC link: soc VM, both hosts, firewall), 10.10.20.0/24 (targets: monitored machines are never blocked, brief section 7), the firewall's own addresses 10.10.20.1 and 10.10.30.1, loopback; configurable on laptop 2 (`SOC_PROTECTED_NETS`) | Everything we own is protected; only the attack zone and outside addresses can be blocked |
+| Choice | Source address outside the protected networks: block the source (brute force, scan, web attack). Otherwise destination outside: block the destination (connection to a malicious address, T-05). Otherwise, an alert on a monitored machine: host response (Wazuh active response, step 4.4). Otherwise: none | Brief, section 7 table, decided from the addresses rather than from rule names, so a new rule needs no change |
+| New fields in `/analyze` and `/explain` | `response_action`: `block_ip`, `host_response` or `none` (string, for `equals`); `block_ip`: the address, or `""`; `response_reason`: one short sentence for the IRIS case | Shuffle branches with `equals` |
+| When to act | Unchanged: on `respond_before_llm` = `true` (or `respond` = `true` after `/explain`) **and** `response_action` = `block_ip` | The level decides whether to act, the action decides how |
+| Block call | `POST https://10.10.10.254/api/firewall/alias_util/add/SOC_BLOCKLIST`, body `{"address": "<block_ip>"}`, key of the OPNsense user `shuffle-api` (single privilege "Diagnostics: PF Table IP addresses"; given in person); answer `{"status":"done"}` (`phase-4-laptop2.md`, step 4.1) | Tested on the lab |
+| Unblock | Same with `.../delete/SOC_BLOCKLIST`, after a delay; proposed 15 minutes for the lab, returned by the API as `block_minutes` so there is one place to change it | Temporary block (brief, section 8) |
+| Second barrier | Shuffle refuses to block an address in the same protected networks even if asked (a copy of the list in the playbook) | A bug in one place cannot block the SOC |
+| Firewall reboot | External alias entries are lost at reboot (OPNsense manual): a block ends early, never lasts longer | Acceptable: fails open, stated in the report |
+| Already open connection | The manual warns that an existing state may outlive a new block; for the lab attacks (new connections), not needed; to note in the report | |
