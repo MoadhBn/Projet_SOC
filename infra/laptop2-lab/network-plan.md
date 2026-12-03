@@ -65,6 +65,8 @@ Solo mode and cable mode: the Windows Ethernet adapter has no usable address whe
 | TARGETS | Anything else to SOC net | Block |
 | SOC | 10.10.10.10 to the firewall, HTTPS (API) | Pass |
 | TARGETS, ATTACK | Maintenance: to the internet. Disabled by default, enabled only during installations | Pass |
+| TARGETS | T-05: TCP/UDP 53 to the firewall (10.10.20.1), DNS (added 3 December 2026) | Pass |
+| TARGETS | T-05: TCP 443 to 10.10.30.66, the lab C2 address on Kali (added 3 December 2026) | Pass |
 | TARGETS, ATTACK | Everything else, including internet | Block (default deny) |
 
-Not decided: TARGETS to ATTACK (reverse shells, T-05 with Kali as the "malicious address"). Blocked until a scenario needs it.
+TARGETS to ATTACK: only the T-05 path above (one address, one port). Everything else stays blocked, including Kali's main address 10.10.30.10. DNS override on the firewall (Unbound): `malicious.test.lab` gives 10.10.30.66. Details: `docs/phases/phase-3-laptop2.md`, section 15.

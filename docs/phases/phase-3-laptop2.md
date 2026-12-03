@@ -582,3 +582,46 @@ Tests in `ai-engine/tests/test_train.py` (12, indexer replaced by a fake search)
 | `.venv\Scripts\python -m app.train --help` | Usage shown with `--agents`, `--start`, `--end`, `--dry-run`, `--env-file` |
 
 Still to do for the anomaly model: the read-only indexer user and the archives on laptop 1 (step 3.5), the recording of normal activity, a dry run, the training, then the unusual-activity test (T-06) that decides whether fallback B of step 8 is needed.
+
+## 15. T-05 network preparation
+
+Done on 3 December 2026, laptop 2, commands and settings applied by Moadh (agreed in `docs/integration-laptop1-laptop2.md`, section 2). Sources: OPNsense manual (Unbound DNS: enabled by default, host overrides with Host, Domain, Type, IP; access lists created automatically for the interface networks; firewall: first match on quick rules, inbound default block) and the `nmcli` reference (`+ipv4.addresses` appends an address to a connection).
+
+| Change | Where | Setting |
+|---|---|---|
+| C2 address | Kali, NetworkManager | `nmcli connection modify <connection> +ipv4.addresses 10.10.30.66/24`, then `nmcli connection up`; 10.10.30.10 kept |
+| C2 name | OPNsense, Services > Unbound DNS > Overrides | Host `malicious`, domain `test.lab`, type A, IP 10.10.30.66 |
+| DNS for the targets | OPNsense, Firewall > Rules > TARGETS | Pass, IPv4, TCP/UDP, source TARGETS network, destination 10.10.20.1, port 53, logged, "T-05: DNS from targets to firewall" |
+| C2 path | OPNsense, Firewall > Rules > TARGETS | Pass, IPv4, TCP, source TARGETS network, destination 10.10.30.66, port 443, logged, "T-05: targets to C2 address, port 443 only" |
+| DNS server of target-win | `Set-DnsClientServerAddress -InterfaceAlias "Ethernet0" -ServerAddresses 10.10.20.1` | Was 1.1.1.1, unreachable without internet |
+
+Port 443 is the one used by laptop 1's lookup test (`phase-3-laptop1.md`, step 3.1b) and by the fixture `c2_connection_t05.json`. The repository's Sysmon configuration logs network connections of `powershell.exe` (event 3) and DNS queries except a list of common domains (event 22), so a test from PowerShell is recorded.
+
+| Test (target-win, PowerShell) | Result |
+|---|---|
+| `Resolve-DnsName malicious.test.lab` | A 10.10.30.66, TTL 3600 |
+| `Test-NetConnection 10.10.30.66 -Port 443` (listener `nc -lvnp 443` on Kali) | `TcpTestSucceeded : True`, source 10.10.20.10 |
+| `Test-NetConnection 10.10.30.66 -Port 80` | False |
+| `Test-NetConnection 10.10.30.10 -Port 22` | False: Kali's main address stays closed to the targets |
+| `Resolve-DnsName www.example.com` | **Answered** (two A, two AAAA records): see below |
+| Sysmon event 22 | `QueryName: malicious.test.lab`, `QueryResults: ::ffff:10.10.30.66`, image `powershell.exe` |
+| Sysmon event 3 | `Protocol: tcp`, `SourceIp: 10.10.20.10`, `DestinationIp: 10.10.30.66`, `DestinationHostname: malicious.test.lab`, `DestinationPort: 443`, image `powershell.exe` |
+
+The Sysmon field names (`SourceIp`, `DestinationIp`, `DestinationPort`, `QueryName`) are those assumed by `app/alert.py` and by laptop 1's lookup (Wazuh writes them with a lowercase first letter, as for the 92057 alert). Their form inside a Wazuh alert is confirmed with laptop 1's T-05 rule (step 3.5b).
+
+Problem found: the firewall's resolver (Unbound) is recursive, so the targets, which have no internet access, can now resolve any internet name through it (`www.example.com` answered). DNS through the firewall is a known hidden channel out of a network (DNS tunnelling). Handling: see below.
+
+Observation: in the Sysmon events, `UtcTime` (2 December, 18:34 to 18:38) is about 18 hours behind the Windows `TimeCreated` of the same events (3 December, 12:26 to 12:29). To check before the scenarios, since MTTD is measured from timestamps.
+
+Handling of the DNS leak: OPNsense, Services > Unbound DNS > Access Lists, new entry "List01" (the name is required), action **Refuse Non-local** ("allow only authoritative local-data queries from hosts within the defined networks", OPNsense manual), network 10.10.20.0/24, description "Targets: lab names only, no internet lookups". Applied.
+
+| Test (target-win, after `Clear-DnsClientCache`) | Result |
+|---|---|
+| `Resolve-DnsName malicious.test.lab` | A 10.10.30.66: the host override is still answered |
+| `Resolve-DnsName www.example.com` | Refused ("Paquet DNS incorrect", `BAD_PACKET`): no internet lookup through the firewall |
+
+The documentation does not say which entry wins between this one and the automatic entry of the same network; the test shows this one applies.
+
+Clock: `Get-Date` on target-win gives the right local time (3 December 2026, 12:35:50), so the Windows clock is correct; the gap is in Sysmon's `UtcTime` field only. Still open: whether Sysmon's `UtcTime` is behind for new events after the VM resumed from suspension; Wazuh time-stamps alerts itself on reception, so the pipeline's times are not affected, but the gap must be explained before using Sysmon times in phase 5.
+
+Step done: T-05 can run from the network side. Remaining for T-05: laptop 1's Wazuh rule (step 3.5b) and the playbook's response.
