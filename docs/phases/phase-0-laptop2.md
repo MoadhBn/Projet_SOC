@@ -210,6 +210,8 @@ Finding while reading the backup: the `WAZUH_MANAGER` alias also contained the e
 
 Configuration in the repository: `infra/laptop2-lab/opnsense/config-scrubbed.xml`, produced by `scrub_config.py`, which replaces the password hash, private keys and certificates with `REDACTED`. The raw backup stays local and is excluded by `.gitignore`.
 
+New backup on 3 December 2026 (System > Configuration > Backups, download without encryption): it includes Suricata (phase 1), the Wazuh agent plugin (phase 1), the T-05 rules, DNS override and Unbound access list (`phase-3-laptop2.md`, section 15). `scrub_config.py` was extended first: a few more secret field names (`passwd`, `auth_pass`, `bindpw`, `ldap_bindpw`, `radius_secret`, `sha512-hash`), and a check of the scrubbed copy for anything still looking like a secret (crypt or bcrypt hash, PEM block), printing only line numbers and exiting with code 1 if any is found; tested on a made-up file with planted secrets. Result: 3 fields redacted (administrator password hash, web interface certificate and private key), check clean. Read before commit: no other filled secret field (the remaining password fields are empty), the `<audit>` values are base64 change records (user `root@10.10.10.20`, time, "/api/api.php made changes"), nothing personal; the T-05 rules (`10.10.30.66`), the host override `malicious` and the access list `List01` (`refuse_non_local`) are present.
+
 ### Step 0.6: target and attacker VMs (done)
 
 Internet access for installations goes through the maintenance rules (7 for TARGETS, 8 for ATTACK), enabled only for the duration of an installation and disabled afterwards.

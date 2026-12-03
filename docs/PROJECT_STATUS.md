@@ -156,7 +156,7 @@ Details in `docs/phases/phase-3-laptop1.md`.
 
 ## 5. Loose ends on laptop 2
 
-- New firewall backup to take (the scrubbed copy in the repository predates Suricata and the agent plugin).
+- Firewall backup: done on 3 December 2026 (scrubbed copy with Suricata, the agent plugin and the T-05 settings; scrub script now checks its own output).
 - OPNsense snapshot not confirmed; the other three VMs have one ("Snapshot 1", to rename `phase0-baseline`).
 - Sound cards still present on the Windows, Linux and Kali VMs (cosmetic).
 - Host memory is tight: measured on 2 December with the four VMs and Gemma 3 4B loaded, 0.8 GB free once every other host application is closed; with other applications open the model could not load (`phase-3-laptop2.md`, section 11). Nothing else runs on the laptop 2 host during scenarios.

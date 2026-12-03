@@ -59,7 +59,7 @@
     <firmware version="1.0.1" persisted_at="1792071586.87" description="Firmware settings">
       <mirror/>
       <flavour/>
-      <plugins/>
+      <plugins>os-wazuh-agent</plugins>
       <type/>
       <subscription/>
       <reboot>0</reboot>
@@ -177,7 +177,7 @@
   </ntpd>
   <OPNsense>
     <Firewall>
-      <Filter version="1.0.5" persisted_at="1792071419.81" description="Firewall rules (new)">
+      <Filter version="1.0.6" persisted_at="1796296893.70" description="Firewall rules (new)">
         <general/>
         <rules>
           <rule uuid="67563701-4700-4764-a6ab-1be198798baf">
@@ -189,6 +189,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>any</protocol>
@@ -218,6 +220,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -235,6 +239,7 @@
             <shaper1/>
             <shaper2/>
             <description>Default allow LAN to any rule</description>
+            <audit/>
           </rule>
           <rule uuid="f183537d-1fc6-44cb-8ae4-db8984267ce9">
             <enabled>0</enabled>
@@ -245,6 +250,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet6</ipprotocol>
             <protocol>any</protocol>
@@ -274,6 +281,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -291,6 +300,7 @@
             <shaper1/>
             <shaper2/>
             <description>Default allow LAN IPv6 to any rule</description>
+            <audit/>
           </rule>
           <rule uuid="0d9d1a74-d212-4691-af1c-919eb1f78838">
             <enabled>1</enabled>
@@ -301,6 +311,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt2,opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>any</protocol>
@@ -330,6 +342,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -347,6 +361,7 @@
             <shaper1/>
             <shaper2/>
             <description>Block automatic block list (sources)</description>
+            <audit/>
           </rule>
           <rule uuid="451baa1a-069e-428d-8e73-d770cf82d171">
             <enabled>1</enabled>
@@ -357,6 +372,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt2,opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>any</protocol>
@@ -386,6 +403,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -403,6 +422,7 @@
             <shaper1/>
             <shaper2/>
             <description>Block automatic block list (destinations)</description>
+            <audit/>
           </rule>
           <rule uuid="347ace52-3f8a-409e-8d73-564b8b7bd395">
             <enabled>1</enabled>
@@ -413,6 +433,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt2</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>any</protocol>
@@ -442,6 +464,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -459,6 +483,7 @@
             <shaper1/>
             <shaper2/>
             <description>Attack to targets (attack path)</description>
+            <audit/>
           </rule>
           <rule uuid="c79faf2c-3915-4abb-a3e5-85137807f425">
             <enabled>1</enabled>
@@ -469,6 +494,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt2</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>ICMP</protocol>
@@ -498,6 +525,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -515,6 +544,7 @@
             <shaper1/>
             <shaper2/>
             <description>Attack ping gateway</description>
+            <audit/>
           </rule>
           <rule uuid="cca2237d-6a4e-4b06-867b-60b7fbc3a9a6">
             <enabled>1</enabled>
@@ -525,6 +555,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>TCP</protocol>
@@ -554,6 +586,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -571,6 +605,7 @@
             <shaper1/>
             <shaper2/>
             <description>Targets to Wazuh agent ports</description>
+            <audit/>
           </rule>
           <rule uuid="c929ffcb-55e3-47ed-b5d2-9abdec5bb389">
             <enabled>1</enabled>
@@ -581,6 +616,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>ICMP</protocol>
@@ -610,6 +647,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -627,6 +666,7 @@
             <shaper1/>
             <shaper2/>
             <description>Targets ping gateway</description>
+            <audit/>
           </rule>
           <rule uuid="f9fe1baf-3b3f-4aa8-960b-b6cd8437d4ae">
             <enabled>0</enabled>
@@ -637,6 +677,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>any</protocol>
@@ -666,6 +708,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -683,6 +727,7 @@
             <shaper1/>
             <shaper2/>
             <description>MAINTENANCE targets internet</description>
+            <audit>eyJjcmVhdGVkIjp7InVzZXJuYW1lIjoicm9vdEAxMC4xMC4xMC4yMCIsInRpbWUiOiIxNzkyMTQ3MTkzLjQyIiwiZGVzY3JpcHRpb24iOiJcL2FwaVwvYXBpLnBocCBtYWRlIGNoYW5nZXMifSwidXBkYXRlZCI6eyJ1c2VybmFtZSI6InJvb3RAMTAuMTAuMTAuMjAiLCJ0aW1lIjoiMTc5MjE0ODE4Mi44NSIsImRlc2NyaXB0aW9uIjoiXC9hcGlcL2FwaS5waHAgbWFkZSBjaGFuZ2VzIn0sInVzZXJkYXRhIjp7Im5vdGUiOiIifX0=</audit>
           </rule>
           <rule uuid="92bcab24-5cbf-4287-80a2-2862947b2dbf">
             <enabled>0</enabled>
@@ -693,6 +738,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>opt2</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>any</protocol>
@@ -722,6 +769,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -739,6 +788,7 @@
             <shaper1/>
             <shaper2/>
             <description>MAINTENANCE attack internet</description>
+            <audit/>
           </rule>
           <rule uuid="842201ed-32ff-41f3-9559-71049a1a8943">
             <enabled>1</enabled>
@@ -749,6 +799,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>TCP</protocol>
@@ -778,6 +830,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -795,6 +849,7 @@
             <shaper1/>
             <shaper2/>
             <description>SOC to firewall admin (web and API)</description>
+            <audit/>
           </rule>
           <rule uuid="44e6d3f8-0b9b-4407-bc65-233c9e5d2307">
             <enabled>1</enabled>
@@ -805,6 +860,8 @@
             <quick>1</quick>
             <interfacenot>0</interfacenot>
             <interface>lan</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
             <direction>in</direction>
             <ipprotocol>inet</ipprotocol>
             <protocol>ICMP</protocol>
@@ -834,6 +891,8 @@
             <max/>
             <max-src-conn-rate/>
             <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
             <overload/>
             <adaptivestart/>
             <adaptiveend/>
@@ -851,6 +910,129 @@
             <shaper1/>
             <shaper2/>
             <description>SOC ping for diagnostics</description>
+            <audit/>
+          </rule>
+          <rule uuid="598e2af4-6a89-423c-a7c7-715728bd62af">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>1111</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP/UDP</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>opt1</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>10.10.20.1</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port>domain</destination_port>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>1</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>T-05: DNS from targets to firewall</description>
+            <audit>eyJjcmVhdGVkIjp7InVzZXJuYW1lIjoicm9vdEAxMC4xMC4xMC4yMCIsInRpbWUiOiIxNzk2Mjk2Nzc5Ljg5IiwiZGVzY3JpcHRpb24iOiJcL2FwaVwvYXBpLnBocCBtYWRlIGNoYW5nZXMifSwidXBkYXRlZCI6eyJ1c2VybmFtZSI6InJvb3RAMTAuMTAuMTAuMjAiLCJ0aW1lIjoiMTc5NjI5Njc3OS44OSIsImRlc2NyaXB0aW9uIjoiXC9hcGlcL2FwaS5waHAgbWFkZSBjaGFuZ2VzIn0sInVzZXJkYXRhIjp7Im5vdGUiOiIifX0=</audit>
+          </rule>
+          <rule uuid="75eab595-9a1b-42b0-86f0-5079f9886dcd">
+            <enabled>1</enabled>
+            <statetype>keep</statetype>
+            <state-policy/>
+            <sequence>1211</sequence>
+            <action>pass</action>
+            <quick>1</quick>
+            <interfacenot>0</interfacenot>
+            <interface>opt1</interface>
+            <received-on-not>0</received-on-not>
+            <received-on/>
+            <direction>in</direction>
+            <ipprotocol>inet</ipprotocol>
+            <protocol>TCP</protocol>
+            <icmptype/>
+            <icmp6type/>
+            <source_net>opt1</source_net>
+            <source_not>0</source_not>
+            <source_port/>
+            <destination_net>10.10.30.66</destination_net>
+            <destination_not>0</destination_not>
+            <destination_port>https</destination_port>
+            <divert-to/>
+            <gateway/>
+            <replyto/>
+            <disablereplyto>0</disablereplyto>
+            <log>1</log>
+            <allowopts>0</allowopts>
+            <nosync>0</nosync>
+            <nopfsync>0</nopfsync>
+            <statetimeout/>
+            <udp-first/>
+            <udp-multiple/>
+            <udp-single/>
+            <max-src-nodes/>
+            <max-src-states/>
+            <max-src-conn/>
+            <max/>
+            <max-src-conn-rate/>
+            <max-src-conn-rates/>
+            <max-pkt-rate-number/>
+            <max-pkt-rate-seconds/>
+            <overload/>
+            <adaptivestart/>
+            <adaptiveend/>
+            <prio/>
+            <set-prio/>
+            <set-prio-low/>
+            <tag/>
+            <tagged/>
+            <tcpflags1/>
+            <tcpflags2/>
+            <tcpflags_any>0</tcpflags_any>
+            <categories/>
+            <sched/>
+            <tos/>
+            <shaper1/>
+            <shaper2/>
+            <description>T-05: targets to C2 address, port 443 only</description>
+            <audit>eyJjcmVhdGVkIjp7InVzZXJuYW1lIjoicm9vdEAxMC4xMC4xMC4yMCIsInRpbWUiOiIxNzk2Mjk2ODkzLjcwIiwiZGVzY3JpcHRpb24iOiJcL2FwaVwvYXBpLnBocCBtYWRlIGNoYW5nZXMifSwidXBkYXRlZCI6eyJ1c2VybmFtZSI6InJvb3RAMTAuMTAuMTAuMjAiLCJ0aW1lIjoiMTc5NjI5Njg5My43MCIsImRlc2NyaXB0aW9uIjoiXC9hcGlcL2FwaS5waHAgbWFkZSBjaGFuZ2VzIn0sInVzZXJkYXRhIjp7Im5vdGUiOiIifX0=</audit>
           </rule>
         </rules>
         <snatrules/>
@@ -1050,8 +1232,22 @@
       <zones/>
       <templates/>
     </captiveportal>
-    <cron version="1.0.4" persisted_at="1792071587.50" description="Cron settings">
-      <jobs/>
+    <cron version="1.0.4" persisted_at="1792139343.94" description="Cron settings">
+      <jobs>
+        <job uuid="adfcbd08-8774-4c6b-87c0-3f0d2cfa2777">
+          <origin>IDS</origin>
+          <enabled>0</enabled>
+          <minutes>0</minutes>
+          <hours>0</hours>
+          <days>*</days>
+          <months>*</months>
+          <weekdays>*</weekdays>
+          <who>root</who>
+          <command>ids update</command>
+          <parameters/>
+          <description>ids rule updates</description>
+        </job>
+      </jobs>
     </cron>
     <DHCRelay version="1.0.1" persisted_at="1792071587.51" description="DHCRelay configuration"/>
     <Netflow version="1.0.1" persisted_at="1792071587.51" description="NetFlow configuration">
@@ -1081,24 +1277,49 @@
         <interface/>
       </general>
     </Hostwatch>
-    <IDS version="1.1.2" persisted_at="1792071588.16" description="Intrusion detection">
+    <IDS version="1.1.2" persisted_at="1792139639.92" description="Intrusion detection">
       <rules/>
       <policies/>
       <userDefinedRules/>
-      <files/>
+      <files>
+        <file uuid="aa8357bb-bb9b-4b95-88d9-d6c2c501d52f">
+          <filename>emerging-scan.rules</filename>
+          <enabled>1</enabled>
+        </file>
+        <file uuid="072b8d92-073d-4b4c-bab2-4203997eaab9">
+          <filename>emerging-web_server.rules</filename>
+          <enabled>1</enabled>
+        </file>
+        <file uuid="606ae97b-b885-4e76-af52-2fcfc1a7d66c">
+          <filename>emerging-sql.rules</filename>
+          <enabled>1</enabled>
+        </file>
+        <file uuid="b778db90-561d-43fd-9d39-70daeecabc08">
+          <filename>emerging-exploit.rules</filename>
+          <enabled>1</enabled>
+        </file>
+        <file uuid="ef101de0-97e0-454d-bfdf-8ff9a794dca1">
+          <filename>emerging-attack_response.rules</filename>
+          <enabled>1</enabled>
+        </file>
+        <file uuid="f6d65894-183b-4713-9846-711bddd0d08b">
+          <filename>emerging-policy.rules</filename>
+          <enabled>1</enabled>
+        </file>
+      </files>
       <fileTags/>
       <general>
-        <enabled>0</enabled>
+        <enabled>1</enabled>
         <mode>pcap</mode>
         <divert_listeners>1</divert_listeners>
         <promisc>0</promisc>
-        <interfaces>wan</interfaces>
-        <homenet>192.168.0.0/16,10.0.0.0/8,172.16.0.0/12</homenet>
+        <interfaces>opt2,opt1</interfaces>
+        <homenet>10.10.10.0/24,10.10.20.0/24</homenet>
         <defaultPacketSize/>
-        <UpdateCron/>
+        <UpdateCron>adfcbd08-8774-4c6b-87c0-3f0d2cfa2777</UpdateCron>
         <AlertLogrotate>W0D23</AlertLogrotate>
         <AlertSaveLogs>4</AlertSaveLogs>
-        <MPMAlgo/>
+        <MPMAlgo>hs</MPMAlgo>
         <detect>
           <Profile/>
           <toclient_groups/>
@@ -1155,7 +1376,7 @@
           <server_port>53001</server_port>
         </general>
       </ddns>
-      <dhcp4 version="1.0.5" persisted_at="1792071588.47" description="Kea DHCPv4 configuration">
+      <dhcp4 version="1.0.7" persisted_at="1792145961.38" description="Kea DHCPv4 configuration">
         <general>
           <enabled>0</enabled>
           <manual_config>0</manual_config>
@@ -1186,7 +1407,7 @@
         <options/>
         <ha_peers/>
       </dhcp4>
-      <dhcp6 version="1.0.2" persisted_at="1792071588.52" description="Kea DHCPv6 configuration">
+      <dhcp6 version="1.0.3" persisted_at="1792145961.44" description="Kea DHCPv6 configuration">
         <general>
           <enabled>0</enabled>
           <manual_config>0</manual_config>
@@ -1419,7 +1640,7 @@
       <rules/>
     </TrafficShaper>
     <trust>
-      <general version="1.0.1" persisted_at="1792071588.83" description="Trust general settings">
+      <general version="1.0.2" persisted_at="1792145962.03" description="Trust general settings">
         <store_intermediate_certs>0</store_intermediate_certs>
         <install_crls>0</install_crls>
         <fetch_crls>0</fetch_crls>
@@ -1433,7 +1654,7 @@
         <MinProtocol_DTLS/>
       </general>
     </trust>
-    <unboundplus version="1.0.15" persisted_at="1792071588.99" description="Unbound configuration">
+    <unboundplus version="1.0.15" persisted_at="1796297708.08" description="Unbound configuration">
       <general>
         <enabled>1</enabled>
         <port>53</port>
@@ -1498,20 +1719,75 @@
       </advanced>
       <acls>
         <default_action>allow</default_action>
+        <acl uuid="4c70095e-9fec-4eb5-a4e8-d44c5dc83f97">
+          <enabled>1</enabled>
+          <name>List01</name>
+          <action>refuse_non_local</action>
+          <networks>10.10.20.0/24</networks>
+          <description>Targets: lab names only, no internet lookups</description>
+        </acl>
       </acls>
       <dnsbl/>
       <forwarding>
         <enabled>0</enabled>
       </forwarding>
       <dots/>
-      <hosts/>
+      <hosts>
+        <host uuid="525755a0-c883-4992-9939-8d9262b1759c">
+          <enabled>1</enabled>
+          <hostname>malicious</hostname>
+          <domain>test.lab</domain>
+          <rr>A</rr>
+          <mxprio/>
+          <mx/>
+          <ttl/>
+          <server>10.10.30.66</server>
+          <txtdata/>
+          <addptr>1</addptr>
+          <description>T-05 C2 name (lab)</description>
+        </host>
+      </hosts>
       <aliases/>
     </unboundplus>
+    <WazuhAgent version="0.0.0" persisted_at="1796209041.13" description="Wazuh Agent">
+      <general>
+        <enabled>1</enabled>
+        <server_address>10.10.10.10</server_address>
+        <agent_name/>
+        <protocol>tcp</protocol>
+        <port>1514</port>
+        <debug_level>0</debug_level>
+      </general>
+      <auth>
+        <password/>
+        <port>1515</port>
+      </auth>
+      <logcollector>
+        <remote_commands>1</remote_commands>
+        <syslog_programs/>
+        <suricata_eve_log>1</suricata_eve_log>
+      </logcollector>
+      <rootcheck>
+        <enabled>0</enabled>
+      </rootcheck>
+      <syscollector>
+        <enabled>0</enabled>
+      </syscollector>
+      <syscheck>
+        <enabled>1</enabled>
+      </syscheck>
+      <active_response>
+        <enabled>0</enabled>
+        <remote_commands>1</remote_commands>
+        <fw_alias_ignore/>
+        <repeated_offenders/>
+      </active_response>
+    </WazuhAgent>
   </OPNsense>
   <revision>
     <username>root@10.10.10.20</username>
-    <description>/api/firewall/alias/set made changes</description>
-    <time>1792071744.32</time>
+    <description>/api/unbound/settings/add_acl/ made changes</description>
+    <time>1796297708.08</time>
   </revision>
   <hasync version="1.0.2" persisted_at="1792071586.93" description="HA sync">
     <disablepreempt>0</disablepreempt>
@@ -1547,4 +1823,5 @@
   <ppps>
     <ppp/>
   </ppps>
+  <wireless version="1.0.0" persisted_at="1792145961.00" description="Wireless configuration"/>
 </opnsense>
